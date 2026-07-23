@@ -1,0 +1,58 @@
+/* Fase 43: fila de puntos, patrón estándar de carrusel de imágenes -pensado
+   para leerse de un vistazo, mucho más liviano que CarouselDock.css (sin
+   textura, sin nombre)-. El botón real es más grande que el punto visual
+   (24px vs 8px) para un área de toque generosa sin agrandar el punto en sí. */
+.carousel-indicator {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.carousel-indicator-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.carousel-indicator-dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+}
+
+.carousel-indicator-dot:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+/* Punto activo: más grande + color/glow real del planeta (nunca gris
+   genérico, CLAUDE.md §7) -mismo lenguaje de "activo" que PlanetRail/dock,
+   solo que expresado como un punto en vez de un anillo sobre una miniatura. */
+.carousel-indicator-dot[data-focused='true']::before {
+  transform: scale(1.85);
+  background: var(--planet-accent);
+  box-shadow: 0 0 10px 2px var(--planet-glow);
+}
+
+@media (max-width: 560px) {
+  .carousel-indicator {
+    gap: 0.15rem;
+  }
+
+  .carousel-indicator-dot {
+    width: 20px;
+    height: 20px;
+  }
+}

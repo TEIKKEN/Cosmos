@@ -1,0 +1,335 @@
+.planet-info {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 1.5rem;
+  background: var(--color-bg);
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+/* Fase 24: nebulosa CSS ambiental, mismo criterio que .carousel-scene pero
+   con las manchas espejadas (arriba-der/abajo-izq) -composición distinta
+   aunque el color de tema coincida con la sección vecina. */
+.planet-info::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background: radial-gradient(ellipse 55% 50% at 86% 20%, var(--color-glow), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 12% 88%, var(--color-primary), transparent 70%);
+  filter: blur(60px);
+}
+
+/* Objetivo de la máscara de entrada (Fase 12): clip-path animado por
+   ScrollTrigger de inset(40%) a inset(0%), nunca un fade genérico. */
+.planet-info-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1200px;
+  will-change: clip-path;
+}
+
+.planet-info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(160px, auto);
+  gap: 1.25rem;
+  grid-template-areas:
+    'hero hero distance temperature'
+    'hero hero gravity daylength'
+    'moons model gallery gallery'
+    'fact fact gallery gallery';
+}
+
+.planet-info-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.75rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-primary);
+  box-shadow: 0 0 24px -14px var(--color-glow);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.planet-info-label {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+}
+
+.planet-info-value {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: #fff;
+}
+
+/* Tarjeta grande: nombre + tipo + imagen destacada (2x2). */
+.planet-info-card-hero {
+  grid-area: hero;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.75rem;
+}
+
+.planet-info-globe {
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.planet-info-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.planet-info-eyebrow {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-text-secondary);
+}
+
+.planet-info-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 2.4rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.planet-info-card-distance {
+  grid-area: distance;
+}
+
+.planet-info-card-temperature {
+  grid-area: temperature;
+}
+
+.planet-info-card-gravity {
+  grid-area: gravity;
+}
+
+.planet-info-card-daylength {
+  grid-area: daylength;
+}
+
+.planet-info-card-moons {
+  grid-area: moons;
+}
+
+/* Tarjeta ancha: dato curioso (2x1). */
+.planet-info-card-fact {
+  grid-area: fact;
+  justify-content: center;
+}
+
+.planet-info-fact-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* Placeholder reservado (Fase 12): modelo 3D (fase posterior). Borde
+   punteado para leerse como "espacio reservado", no contenido real. La
+   galería dejó de ser placeholder en la Fase 23. */
+.planet-info-card-model {
+  grid-area: model;
+  border-style: dashed;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Fase 23: la galería ya tiene contenido real -> borde sólido, label arriba
+   y grid de miniaturas debajo. */
+.planet-info-card-gallery {
+  grid-area: gallery;
+  align-items: center;
+  text-align: center;
+}
+
+.planet-info-placeholder-label {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.planet-info-placeholder-hint {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+}
+
+.planet-info-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+/* Fase 23: cada miniatura es un botón (abre el lightbox) con la imagen real
+   recortada a cover. El hover escala la <img> interior, NO el botón: GSAP deja
+   un transform inline en el botón (entrada en cascada) que ganaría a un
+   transform de :hover del stylesheet; sobre la img no hay inline de GSAP. */
+.planet-info-gallery-slot {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.planet-info-gallery-slot:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 16px -2px var(--color-glow);
+}
+
+.planet-info-gallery-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.planet-info-gallery-slot:hover .planet-info-gallery-img {
+  transform: scale(1.06);
+}
+
+/* Lightbox (Fase 23): overlay a pantalla completa montado por portal en
+   <body> (fuera del clip-path de la sección). Cierra con la X, Escape, click
+   fuera de la imagen, o al cambiar de planeta (lógica en PlanetInfo.jsx). */
+.planet-info-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5vmin;
+  background: rgba(3, 4, 8, 0.82);
+  backdrop-filter: blur(6px);
+  animation: planet-info-lightbox-in 0.25s ease both;
+}
+
+@keyframes planet-info-lightbox-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.planet-info-lightbox-img {
+  max-width: min(92vw, 1200px);
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 24px 90px -20px rgba(0, 0, 0, 0.9);
+  animation: planet-info-lightbox-zoom 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes planet-info-lightbox-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.planet-info-lightbox-close {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: rgba(10, 10, 14, 0.55);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.planet-info-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transform: scale(1.05);
+  box-shadow: 0 0 20px var(--color-glow);
+}
+
+@media (max-width: 900px) {
+  .planet-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-areas:
+      'hero hero'
+      'distance temperature'
+      'gravity daylength'
+      'moons model'
+      'fact fact'
+      'gallery gallery';
+  }
+}
+
+@media (max-width: 560px) {
+  .planet-info-card-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .planet-info-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'hero'
+      'distance'
+      'temperature'
+      'gravity'
+      'daylength'
+      'moons'
+      'fact'
+      'gallery'
+      'model';
+  }
+}

@@ -1,0 +1,147 @@
+/* Fase 28: raíl vertical fijo, discreto -acompaña, no protagoniza-, por
+   encima del contenido de cualquier sección pero debajo de Nav (950),
+   backdrop/panel (910/920) y cursor/scrollbar (9998/9997). Inset del borde
+   para no pisar el track de 3px de Scrollbar.css en right:0. */
+.planet-rail {
+  position: fixed;
+  top: 50%;
+  right: 22px;
+  transform: translateY(-50%);
+  z-index: 800;
+  display: flex;
+  align-items: center;
+}
+
+.planet-rail-line {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  bottom: 20px;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  opacity: 0.5;
+}
+
+.planet-rail-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.planet-rail-item {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.planet-rail-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+.planet-rail-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--planet-accent);
+  box-shadow: 0 0 6px var(--planet-accent);
+  transition: width 0.25s ease, height 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* El activo se distingue por tamaño + glow + anillo, no solo por color, para
+   que quede claro en todo momento sin depender de hover (mobile incluido). */
+.planet-rail-item[data-active='true'] .planet-rail-dot {
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 14px var(--planet-accent);
+}
+
+.planet-rail-label {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  white-space: nowrap;
+  font-family: var(--font-heading);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(6, 7, 12, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+
+.planet-rail-item:hover .planet-rail-label,
+.planet-rail-item:focus-visible .planet-rail-label,
+.planet-rail-item[data-active='true'] .planet-rail-label {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.planet-rail-item[data-active='true'] .planet-rail-label {
+  border-color: var(--planet-accent);
+}
+
+@media (max-width: 640px) {
+  .planet-rail {
+    right: 10px;
+  }
+
+  .planet-rail-item {
+    width: 44px;
+    height: 44px;
+  }
+
+  .planet-rail-list {
+    gap: 0.3rem;
+  }
+
+  /* Sin hover en touch, la etiqueta solo aparecería para el activo -y a este
+     ancho se monta encima del titular del Hero (contenido, no acompañante).
+     El punto agrandado + glow ya identifica el activo sin texto (CLAUDE.md
+     §2: acompaña, no tapa). */
+  .planet-rail-label {
+    display: none;
+  }
+}
+
+@media (max-height: 620px) {
+  .planet-rail-list {
+    gap: 0.2rem;
+  }
+
+  .planet-rail-item {
+    width: 32px;
+    height: 32px;
+  }
+
+  .planet-rail-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .planet-rail-item[data-active='true'] .planet-rail-dot {
+    width: 10px;
+    height: 10px;
+  }
+}

@@ -1,0 +1,411 @@
+/* Fase 29: reestructuración completa (ver comentario de cabecera en
+   Carousel3D.jsx). Todo el CSS de profundidad falsa de las Fases 6-11
+   (perspective, transform-style:preserve-3d, translateZ/rotateY por slot)
+   queda reemplazado por un plano único: la única variación entre tarjetas
+   es cuál está más cerca del centro (.is-focused) y cuál está seleccionada
+   (data-selected), nunca escala/profundidad fija por posición. */
+.carousel-scene {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5rem;
+  overflow: hidden;
+  background: var(--color-bg);
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+/* Nebulosa ambiental (heredada de la Fase 24, sigue siendo válida: es un
+   fondo de sección, no la profundidad falsa que se descartó). Reacciona al
+   tema activo igual que el resto del sitio (CLAUDE.md §2). */
+.carousel-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background: radial-gradient(ellipse 55% 50% at 14% 18%, var(--color-primary), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 88% 86%, var(--color-glow), transparent 70%);
+  filter: blur(60px);
+}
+
+/* Fase 29 (revisión): glow local detrás de la tarjeta EN FOCO, con el
+   colorGlow de ESE planeta -distinto del ::before de arriba, que sigue el
+   tema global de toda la página. Dos capas superpuestas (mismo patrón de
+   crossfade que el morph de texto de InfiniteBand/SunMoon/el viejo
+   carrusel): Carousel3D.jsx alterna cuál está "al frente" cada vez que
+   cambia la tarjeta enfocada, tiñendo la que queda atrás con el nuevo
+   color antes de cruzar la opacidad -así nunca se ve una mezcla de colores
+   a mitad de camino, solo una disuelve mientras la otra aparece. */
+.carousel-focus-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(65vw, 900px);
+  height: min(65vw, 900px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(110px);
+  mix-blend-mode: screen;
+}
+
+.carousel-hint {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  opacity: 0.65;
+  text-align: center;
+}
+
+/* El track es más ancho que su contenedor a propósito (width: max-content,
+   mismo patrón que InfiniteBand.jsx, Fase 19): las 3 copias del set viven
+   una al lado de la otra y Draggable/GSAP mueven el conjunto entero en x. */
+.carousel-track {
+  position: relative;
+  z-index: 1;
+  /* align-self:flex-start (no el align-items:center heredado de
+     .carousel-scene): el track es mucho más ancho que el viewport
+     (width: max-content, 3 copias completas) -si el flexbox lo centrara
+     por su ancho intrínseco, su posición estática de reposo (antes de
+     cualquier transform) arrancaría en un x negativo enorme, y la
+     aritmética de foco de Carousel3D.jsx (que asume que `x` del transform
+     ES el offset completo del borde izquierdo del track respecto al
+     contenedor) quedaría desalineada del resultado visual real. */
+  align-self: flex-start;
+  display: flex;
+  align-items: stretch;
+  /* Fase 37: 0, no 2rem -las tarjetas ahora ocupan 100vw cada una; un gap
+     dejaría una franja visible de fondo entre dos planetas, rompiendo la
+     ilusión de "un planeta a pantalla completa a la vez". */
+  gap: 0;
+  width: max-content;
+  padding: 1rem 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.carousel-track:active {
+  cursor: grabbing;
+}
+
+/* Fase 37: la tarjeta pasa de un tamaño fijo (440x560px) a ocupar el 100%
+   del ancho del viewport -una tarjeta protagonista a la vez, no varias
+   parcialmente visibles-. El sistema de loop/drag de Carousel3D.jsx sigue
+   sin depender de este número (mide track.scrollWidth en vivo), así que
+   este cambio es puramente visual. min-height en vez de height fija: el
+   panel editorial + grid de datos puede ser más alto que 100vh en mobile
+   (ver media query abajo), scrolleable dentro de la tarjeta.
+   overflow-y:auto en vez de hidden -en mobile, si el contenido excede la
+   altura de la tarjeta, el usuario puede scrollear verticalmente sin que
+   eso interfiera con el drag horizontal del track (touch-action:pan-y ya
+   restringe el gesto de arrastre del track a horizontal, ver .carousel-track
+   arriba en este mismo archivo). */
+.carousel-card {
+  position: relative;
+  flex-shrink: 0;
+  width: 100vw;
+  min-height: min(100vh, 820px);
+  max-height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.5rem;
+  padding: 4rem 6vw;
+  background: rgba(10, 10, 14, 0.55);
+  background: color-mix(in srgb, var(--planet-accent) 12%, rgba(10, 10, 14, 0.55));
+  text-align: left;
+  user-select: none;
+  transition: box-shadow 0.4s ease, border-color 0.4s ease, background 0.4s ease;
+}
+
+.carousel-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+/* Foco por proximidad al centro (Fase 29): acá ya no hay lugar para un
+   scale() -la tarjeta ocupa toda la pantalla, escalarla la recortaría contra
+   sus vecinas-, así que el foco se expresa con el glow de fondo (ver
+   .carousel-focus-glow más arriba) + un tinte de fondo más marcado que el
+   12% parejo de `.carousel-card` (Fase 43: "aumenta ligeramente la
+   saturación/contraste... de la tarjeta activa" -las copias vecinas que
+   asoman durante un arrastre se quedan en el 12% de base, reforzando por
+   contraste cuál es la protagonista). */
+.carousel-card.is-focused {
+  background: color-mix(in srgb, var(--planet-accent) 20%, rgba(10, 10, 14, 0.55));
+  box-shadow: inset 0 0 120px -40px var(--planet-glow);
+}
+
+.carousel-card[data-selected='true'] {
+  border-left: 3px solid var(--planet-accent);
+}
+
+.carousel-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3rem;
+  flex-wrap: wrap;
+}
+
+.carousel-card-editorial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 44ch;
+}
+
+.carousel-card-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(2.75rem, 7vw, 5.5rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+  line-height: 1;
+}
+
+.carousel-card-tagline {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--planet-accent);
+}
+
+.carousel-card-description {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* Globo con textura real (Fase 22, reutilizada) + rotación continua sobre
+   su propio eje (Fase 29). background-size en px FIJO (no "auto 100%" ni
+   "cover"): así el ancho del "tile" es un valor que nosotros controlamos,
+   y el keyframe puede desplazarse exactamente ese mismo ancho -un loop sin
+   costura sin depender de las dimensiones reales del archivo de textura de
+   cada planeta. Fase 37: escalado mucho más grande (280px base, era 170px)
+   -el globo ahora comparte pantalla con un panel editorial mucho más rico,
+   necesita ocupar un protagonismo real, no una miniatura al lado del texto.
+   Fase 42: `animation-play-state` arranca en `paused`. `background-position`
+   no es una propiedad compositada (confirmado con el propio audit "Avoid
+   non-composited animations" de Lighthouse) -cada una de las 24 tarjetas del
+   DOM (8 planetas x 3 copias) repintaba en cada frame sin importar si estaba
+   en pantalla, incluso con el carrusel scrolleado fuera de vista, porque solo
+   el MONTAJE de la sección está diferido (React.lazy, Fase 34), nunca la
+   animación en sí. Con tarjetas a 100vw (Fase 37) solo la enfocada es
+   visible en un momento dado, así que solo ella necesita girar -ver
+   `.carousel-card.is-focused .carousel-globe` más abajo, que la pone en
+   `running`-. Detalle de la medición (antes/después, y por qué el cuello de
+   botella real resultó ser otro) en CLAUDE.md, Fase 42. */
+.carousel-globe {
+  width: calc(280px * var(--planet-globe-scale, 1));
+  height: calc(280px * var(--planet-globe-scale, 1));
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-repeat: repeat-x;
+  background-size: 560px 100%;
+  background-position: 0 0;
+  animation-name: carousel-spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  box-shadow: inset -40px -40px 80px rgba(0, 0, 0, 0.75), inset 26px 26px 60px rgba(255, 255, 255, 0.1),
+    0 0 60px rgba(0, 0, 0, 0.4);
+  filter: saturate(1) contrast(1);
+  transition: filter 0.4s ease;
+}
+
+/* Fase 43: "aumenta ligeramente la saturación/contraste del planeta... de
+   la tarjeta activa" -el globo enfocado gana un empujón de color real sobre
+   el de reposo, en vez de agregar un elemento nuevo. */
+.carousel-card.is-focused .carousel-globe {
+  animation-play-state: running;
+  filter: saturate(1.25) contrast(1.1);
+}
+
+@keyframes carousel-spin {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: -560px;
+  }
+}
+
+/* Fase 37: grid de datos editorial -reemplaza el titular de una oración de
+   la Fase 29 (data/planets.js#highlight, que ahora se muestra arriba, en
+   .carousel-card-description) por hasta 4 bloques fijos (Datos clave /
+   Tiempo / Lunas / Exploración) + 1 bloque opcional distintivo
+   (uniqueFeature, solo 5 planetas) que ocupa el ancho completo de la fila. */
+.carousel-card-data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+}
+
+.carousel-data-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  background: rgba(6, 7, 12, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+/* Fase 43: "el panel de datos de la tarjeta activa" gana el mismo tipo de
+   empujón de color que la tarjeta y el globo -antes era genérico (sin tinte
+   de planeta) en cualquier estado, ahora se distingue más cuando está en
+   foco real. */
+.carousel-card.is-focused .carousel-data-block {
+  background: color-mix(in srgb, var(--planet-accent) 14%, rgba(6, 7, 12, 0.5));
+  border-color: color-mix(in srgb, var(--planet-accent) 40%, rgba(255, 255, 255, 0.08));
+}
+
+.carousel-data-icon {
+  color: var(--planet-accent);
+}
+
+.carousel-data-label {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.carousel-data-value {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.carousel-data-block-feature {
+  grid-column: 1 / -1;
+  gap: 0.6rem;
+  background: color-mix(in srgb, var(--planet-accent) 10%, rgba(6, 7, 12, 0.45));
+  border-color: color-mix(in srgb, var(--planet-accent) 35%, rgba(255, 255, 255, 0.08));
+}
+
+.carousel-feature-button {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--planet-accent);
+  background: transparent;
+  color: #fff;
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s ease;
+}
+
+.carousel-feature-button:hover,
+.carousel-feature-button:focus-visible {
+  background: color-mix(in srgb, var(--planet-accent) 25%, transparent);
+}
+
+@media (max-width: 900px) {
+  .carousel-card {
+    padding: 3rem 6vw;
+    gap: 2rem;
+  }
+
+  .carousel-card-top {
+    gap: 2rem;
+  }
+
+  .carousel-globe {
+    width: calc(200px * var(--planet-globe-scale, 1));
+    height: calc(200px * var(--planet-globe-scale, 1));
+    background-size: 400px 100%;
+  }
+
+  .carousel-card-data-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .carousel-scene {
+    gap: 1.5rem;
+  }
+
+  /* Fase 41: padding-right propio (no el 6vw parejo de los otros 3 lados) --
+     PlanetRail (Fase 28) es un overlay `position: fixed` en el borde derecho
+     (right: 10px, punto de 44px de diámetro en este breakpoint) que vive
+     fuera del flujo de esta tarjeta, así que el ancho de contenido real
+     nunca "sabe" que tiene que dejarle lugar. Confirmado con Playwright: a
+     375px el texto de `.carousel-card-description` llegaba hasta x=376
+     (más ancho que el propio viewport) mientras el rail ocupa 321-365px --
+     colisión real, visible en Venus ("...atmósfera abrasadora." corriendo
+     por debajo del punto). 4.5rem (72px) dado que el rail necesita hasta
+     right:10px + 44px = 54px de despeje; se redondeó hacia arriba con margen
+     extra en vez de calcular el mínimo exacto, para no quedar al límite en
+     otros planetas con nombres/taglines más largos. Solo este breakpoint --
+     entre 561-900px la tarjeta vuelve al layout de fila (editorial + globo
+     lado a lado) y el texto nunca se acerca tanto al borde derecho
+     (confirmado sin overlap a 768px). */
+  .carousel-card {
+    padding: 2.25rem 4.5rem 2.25rem 6vw;
+    gap: 1.5rem;
+    min-height: 100vh;
+    max-height: none;
+  }
+
+  .carousel-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.5rem;
+  }
+
+  .carousel-globe {
+    width: calc(140px * var(--planet-globe-scale, 1));
+    height: calc(140px * var(--planet-globe-scale, 1));
+    background-size: 280px 100%;
+  }
+
+  .carousel-card-data-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .carousel-hint {
+    font-size: 0.68rem;
+    padding: 0 1.5rem;
+  }
+
+  .carousel-focus-glow {
+    width: min(85vw, 500px);
+    height: min(85vw, 500px);
+    filter: blur(70px);
+  }
+}

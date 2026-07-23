@@ -1,0 +1,101 @@
+.solar-system {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 6rem 1.5rem;
+  background: var(--color-bg);
+  overflow: hidden;
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+/* Fase 24: nebulosa CSS ambiental, dos manchas simétricas a los costados
+   -composición distinta a Comparator (una sola mancha centrada arriba) y a
+   Trivia (abajo-izq/arriba-der), aunque comparta color de tema-. */
+.solar-system::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background: radial-gradient(ellipse 40% 60% at 6% 50%, var(--color-glow), transparent 72%),
+    radial-gradient(ellipse 40% 60% at 94% 50%, var(--color-primary), transparent 72%);
+  filter: blur(70px);
+}
+
+.solar-system-heading {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 1;
+}
+
+.solar-system-heading h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  /* Fase 27: mismo criterio que .comparator-title -clamp en vez de un
+     tamaño fijo, para escalar entre breakpoints en vez de saltar. */
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.solar-system-heading p {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+}
+
+.solar-system-canvas-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 960px;
+  height: 62vh;
+  min-height: 420px;
+}
+
+/* Fase 38: la regla de arriba nunca tuvo un breakpoint -era el único valor
+   para cualquier tamaño de pantalla-. En mobile/tablet (<=900px) eso
+   funciona por pura coincidencia: el viewport ya es más angosto que 960px,
+   así que `max-width` nunca llega a aplicar de verdad y el wrapper ocupa el
+   ancho disponible igual. En desktop ancho (confirmado con Playwright a
+   1920x1080: el wrapper medía exactamente 960px, la mitad del viewport, con
+   grandes márgenes vacíos a los costados) ese mismo cap deja la escena
+   chica y perdida en el centro. CameraFit (SolarSystem.jsx) ya adapta la
+   distancia de cámara al aspect ratio real del canvas para no recortar el
+   contenido -no hace falta tocar esa lógica-, el problema era puramente el
+   tamaño de la caja CSS que el <Canvas> hereda. */
+@media (min-width: 901px) {
+  .solar-system-canvas-wrapper {
+    max-width: min(1500px, 90vw);
+    height: 78vh;
+    min-height: 560px;
+  }
+}
+
+.solar-system-tooltip-wrapper {
+  pointer-events: none;
+}
+
+.solar-system-tooltip {
+  display: inline-flex;
+  padding: 0.3em 0.85em;
+  border-radius: 999px;
+  border: 1px solid;
+  background: rgba(0, 0, 0, 0.65);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

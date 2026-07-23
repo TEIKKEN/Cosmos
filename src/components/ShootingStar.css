@@ -1,0 +1,46 @@
+/* Fase 33: capa fija a pantalla completa, fuera del flujo de cualquier
+   sección. pointer-events: none en TODA la capa (nunca solo en la estrella
+   individual) -así ni el layer ni los <div> que entran/salen dentro de él
+   pueden robar clicks/hover de nada de abajo-. z-index por debajo de Nav
+   (910/920/950, Nav.css) y del lightbox de PlanetInfo (1000), pero por
+   encima del contenido normal de sección (0-2) y de PlanetRail (800): es un
+   efecto atmosférico que cruza toda la pantalla por encima del contenido. */
+.shooting-star-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* transform-origin: left center -el punto que ShootingStar.jsx traslada con
+   x/y es el borde izquierdo del elemento, y la rotación (también aplicada
+   vía GSAP) gira alrededor de ese mismo punto: así la cabeza brillante
+   queda fija en el punto animado sin importar el ángulo de la diagonal. */
+.shooting-star {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.9), 0 0 14px 4px rgba(160, 200, 255, 0.6);
+  transform-origin: left center;
+  will-change: transform, opacity;
+}
+
+/* Estela: se dibuja hacia la izquierda del punto (right: 100% -> su borde
+   derecho queda pegado al borde izquierdo de la estrella), degradado hacia
+   transparente en la punta lejana. Al rotar el elemento padre entero, la
+   estela siempre apunta en la dirección opuesta al recorrido. */
+.shooting-star::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 90px;
+  height: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(to left, rgba(255, 255, 255, 0.85), rgba(160, 200, 255, 0));
+}

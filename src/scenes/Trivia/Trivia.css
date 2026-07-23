@@ -1,0 +1,110 @@
+.trivia {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3rem;
+  padding: 6rem 0;
+  background: var(--color-bg);
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+/* Fase 24: nebulosa CSS ambiental, composición abajo-izq/arriba-der -distinta
+   a las cuatro secciones anteriores-. .infinite-band vive dentro de este
+   flujo y ya no tiene borde propio (ver InfiniteBand.css), así que se apoya
+   en esta misma mancha para su tinte de fondo. */
+.trivia::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  background: radial-gradient(ellipse 55% 45% at 10% 82%, var(--color-primary), transparent 70%),
+    radial-gradient(ellipse 50% 42% at 90% 12%, var(--color-glow), transparent 70%);
+  filter: blur(65px);
+}
+
+.trivia-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1000px;
+  padding: 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Tarjeta destacada: mismo criterio de borde/glow reactivo al tema que
+   .planet-info-card (Fase 12), pero tipografía mucho más grande -tono
+   editorial, "el dato del momento"-. */
+.trivia-featured {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 2.5rem;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-primary);
+  box-shadow: 0 0 40px -14px var(--color-glow);
+}
+
+.trivia-featured-icon {
+  flex-shrink: 0;
+  color: var(--color-glow);
+}
+
+.trivia-featured-text {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: clamp(1.3rem, 2.6vw, 2rem);
+  line-height: 1.35;
+  color: #fff;
+}
+
+.trivia-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+.trivia-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 0 24px -16px var(--color-glow);
+}
+
+.trivia-card-icon {
+  color: var(--color-primary);
+}
+
+.trivia-card-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 860px) {
+  .trivia-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .trivia-featured {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+}

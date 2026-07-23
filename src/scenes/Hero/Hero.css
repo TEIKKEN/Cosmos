@@ -1,0 +1,57 @@
+/* Fase 24: solo fundido ABAJO -es la primera sección, no hay nada arriba
+   con qué mezclarse-, para que el canvas vivo de SpaceBackground no corte en
+   seco contra el rectángulo plano de Carousel3D. */
+.hero {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  mask-image: var(--section-fade-bottom-only);
+  -webkit-mask-image: var(--section-fade-bottom-only);
+}
+
+.hero canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* "COSMOS" como parte del diseño del Hero (Fase 26), no como texto de Loader
+   suelto: tratamiento tipográfico propio -pequeño, espaciado, discreto-, no
+   una repetición del h1 protagonista. */
+.hero-content .hero-kicker {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: clamp(0.85rem, 1.6vw, 1.1rem);
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  opacity: 0.85;
+}
+
+.hero-content h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(2rem, 6vw, 4rem);
+  color: #fff;
+}
+
+.hero-content p {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--color-text-secondary);
+}

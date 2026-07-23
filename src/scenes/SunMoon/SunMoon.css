@@ -1,0 +1,237 @@
+/* Fase 39: mask-image agregado -esta era la ÚNICA sección del sitio sin el
+   tratamiento de la Fase 24 (Carousel3D/PlanetInfo/Comparator/SolarSystem/
+   Trivia/InfiniteBand/Hero/Footer lo tienen, ver --section-fade en
+   theme/global.css). El bleed por scroll de SunMoon.jsx (.sun-moon-bleed-*,
+   también "Fase 24") disuelve el COLOR hardcodeado propio de esta sección
+   contra el de la sección vecina, pero eso pasa DENTRO de la caja de
+   .sun-moon, sobre un fondo que sigue 100% opaco -nunca ablanda el borde
+   geométrico real donde termina un <section> y empieza el siguiente, que es
+   lo que mask-image sí resuelve (vuelve transparentes los píxeles del borde
+   de la SECCIÓN MISMA, revelando el fondo compartido de la página en vez de
+   cortar en seco). Confirmado con Playwright: sin este mask-image había una
+   línea recta perfectamente dura entre Sistema Solar y esta sección, sin
+   ningún tipo de degradado -las dos técnicas son complementarias, no
+   redundantes, y hacía falta agregar la que faltaba, no tocar el bleed ya
+   construido. */
+.sun-moon {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 2rem;
+  width: 100%;
+  min-height: 100vh;
+  padding: 6rem 1.5rem;
+  background: var(--sunmoon-bg, #1a0f05);
+  transition: background 0.3s ease;
+  overflow: hidden;
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+@media (max-width: 860px) {
+  .sun-moon {
+    grid-template-columns: 1fr;
+    padding: 4rem 1.25rem;
+  }
+}
+
+/* Fase 24: franjas de color-bleed (ver el useEffect de scroll en SunMoon.jsx)
+   -- background: var(--color-bg) es el color del TEMA ACTIVO (compartido con
+   SolarSystem/Trivia), no --sunmoon-bg propio de esta sección, así que al
+   desvanecerse revela gradualmente la paleta local sol/luna en vez de
+   cortar contra ella de golpe. */
+.sun-moon-bleed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sun-moon-bleed-top {
+  top: 0;
+  height: 24%;
+  background: linear-gradient(to bottom, var(--color-bg), transparent);
+}
+
+.sun-moon-bleed-bottom {
+  bottom: 0;
+  height: 24%;
+  background: linear-gradient(to top, var(--color-bg), transparent);
+}
+
+.sun-moon-canvas-wrapper {
+  position: relative;
+  width: 100%;
+  height: 60vh;
+  min-height: 360px;
+}
+
+.sun-moon-canvas-wrapper canvas {
+  position: relative;
+  z-index: 1;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Fase 32: resplandor detrás de la esfera del Sol -oculto por defecto, para
+   que la Luna quede sin cambios (CLAUDE.md: "no toques... la Luna, ya está
+   bien como está")-. Reutiliza --sunmoon-glow, la misma var que ya tiñe el
+   toggle activo y el text-shadow del nombre, así el color queda consistente
+   con el resto de la sección sin definir una paleta nueva. */
+.sun-moon-flare {
+  position: absolute;
+  inset: -25%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sunmoon-glow, #fff) 0%, transparent 68%);
+  filter: blur(70px);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  pointer-events: none;
+}
+
+.sun-moon[data-active-body='sun'] .sun-moon-flare {
+  opacity: 0.85;
+  transform: scale(1.1);
+}
+
+.sun-moon-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  max-width: 480px;
+}
+
+.sun-moon-toggle {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.03);
+  width: fit-content;
+}
+
+.sun-moon-toggle-btn {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.5em 1.4em;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: color 0.25s ease, background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Fase 21: no tenía NINGÚN estado hover -solo .is-active-, así que pasar el
+   mouse sobre el botón inactivo no daba ninguna señal. Usa la paleta LOCAL
+   de la sección (--sunmoon-glow, Fase 17), no var(--color-glow) global. */
+.sun-moon-toggle-btn:hover:not(.is-active) {
+  color: #fff;
+  transform: scale(1.05);
+  box-shadow: 0 0 16px var(--sunmoon-glow, #fff);
+}
+
+.sun-moon-toggle-btn.is-active {
+  color: #0a0a0a;
+  background: var(--sunmoon-glow, #fff);
+  box-shadow: 0 0 20px var(--sunmoon-glow, #fff);
+}
+
+/* Morph de texto (mismo patrón que .carousel-caption, Fase 10): contenedor
+   overflow:hidden con dos capas absolutas que se cruzan verticalmente. */
+.sunmoon-morph {
+  position: relative;
+  overflow: hidden;
+}
+
+.sunmoon-morph-layer {
+  display: block;
+  width: 100%;
+}
+
+.sunmoon-morph-layer:first-child {
+  position: relative;
+}
+
+.sunmoon-morph-layer:last-child {
+  position: absolute;
+  inset: 0;
+}
+
+.sunmoon-eyebrow {
+  height: 1.2em;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sunmoon-accent, var(--color-text-secondary));
+}
+
+.sunmoon-name {
+  height: 1.15em;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+  color: #fff;
+  text-shadow: 0 0 40px var(--sunmoon-glow, transparent);
+}
+
+.sunmoon-distance {
+  height: 1.4em;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--sunmoon-glow, #fff);
+}
+
+.sunmoon-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.sunmoon-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sunmoon-stat-label {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+.sunmoon-stat-value {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #fff;
+}
+
+.sunmoon-fact {
+  min-height: 3.4em;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .sunmoon-stats {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,131 @@
+/* Fase 24: solo fundido ARRIBA -es la última sección, no hay nada abajo con
+   qué mezclarse-, simétrico al caso de Hero. */
+.footer {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--color-bg);
+  mask-image: var(--section-fade-top-only);
+  -webkit-mask-image: var(--section-fade-top-only);
+}
+
+.footer-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.footer-canvas-wrapper {
+  position: absolute;
+  inset: 0;
+}
+
+.footer-canvas-wrapper canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.footer-content {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3rem;
+  padding: 6rem 1.5rem 3rem;
+}
+
+/* Título elástico (Fase 20): cada letra es su propio inline-block para que
+   scaleX/scaleY/skewX/skewY apliquen por letra, no al bloque completo.
+   transform-origin center: la deformación crece/encoge desde el centro de
+   cada letra, no desde una esquina. */
+.footer-title {
+  display: flex;
+  cursor: default;
+}
+
+.footer-letter {
+  display: inline-block;
+  transform-origin: center center;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  /* Fase 44: la referencia original (agresiva, a pantalla completa) pedía
+     mucho más presencia que el clamp anterior (3rem/15vw/12rem, que a
+     1440px quedaba fijo en 192px por el tope de 12rem -bastante lejos de
+     "gran parte del ancho de pantalla"). Tope subido a 26rem y el propio
+     vw a 21 -a 1440px dan ~302px por letra, "COSMOS" ocupa la gran mayoría
+     del ancho real, verificado con Playwright, no solo calculado-.
+     letter-spacing negativo: el tipo de la referencia se lee mucho más
+     apretado/agresivo que un tracking normal. */
+  font-size: clamp(4rem, 21vw, 26rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 60px var(--color-glow), 0 0 140px rgba(255, 255, 255, 0.35);
+  will-change: transform;
+}
+
+.footer-columns {
+  display: flex;
+  gap: 4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.footer-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.footer-column-title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-primary);
+  margin-bottom: 0.25rem;
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: color 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
+}
+
+/* Fase 21: scale+glow, mismo criterio que el resto de controles del sitio.
+   text-shadow en vez de box-shadow -es texto plano sin caja/fondo propio,
+   así que el "glow" tiene que vivir en el propio texto. */
+.footer-link:hover {
+  color: #fff;
+  transform: scale(1.05);
+  text-shadow: 0 0 14px var(--color-glow);
+}
+
+.footer-copyright {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .footer-columns {
+    gap: 2.5rem;
+  }
+}

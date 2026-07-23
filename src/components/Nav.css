@@ -1,0 +1,174 @@
+/* Fase 26: barra fija discreta -altura baja, fondo semitransparente con
+   blur- por encima de cualquier sección (pero debajo del cursor/scrollbar
+   personalizados, 9998/9997, que siempre deben quedar por encima de todo).
+   Fase 27: z-index POR ENCIMA de .nav-panel (920) -no debajo, como antes-:
+   en mobile el panel es 100vw/100vh y, si quedara por encima del header,
+   tapa el propio botón que lo abrió/cerraría (hamburguesa -> X), dejando el
+   menú sin forma de cerrarse con un tap. El header siempre visible encima
+   deja el botón de cierre accesible sin importar el ancho. */
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 68px;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+}
+
+/* Fase 39: el fondo semitransparente + blur y el border-bottom de 1px vivían
+   directamente en `.nav` -un rectángulo con alpha CONSTANTE (0.35) y blur
+   CONSTANTE hasta el borde mismo, más una línea sólida encima- así que,
+   contra el contenido de cualquier sección detrás al hacer scroll, la barra
+   siempre terminaba en un corte recto (confirmado con Playwright: una línea
+   horizontal perfectamente visible justo a los 68px). Se movió el fondo/blur
+   a este pseudo-elemento para poder aplicarle un mask-image que los
+   desvanece hacia abajo -mask-image afecta el resultado renderizado
+   COMPLETO del elemento, tinte Y blur por igual, así que ambos se atenúan
+   juntos en vez de solo el color-. El corte se hace en el 55% de la altura
+   (no al final): a los 68px de alto de esta barra, dejar el desvanecimiento
+   recién en el último tramo se vería casi tan abrupto como antes; empezar
+   antes da un degradado con recorrido real. Vive en un pseudo-elemento (no
+   en `.nav` directamente) para que el desvanecimiento nunca alcance al
+   contenido real (logo/botón), que sigue leyéndose a opacidad completa -ver
+   `.nav-inner` con su propio z-index más abajo-. */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 4, 8, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+}
+
+.nav-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(1.25rem, 4vw, 2.5rem);
+}
+
+/* Logo de navegación: sutil, no protagonista -el tratamiento grande de
+   "COSMOS" vive en el Loader y ahora también en el Hero (Fase 26). */
+.nav-logo {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: 0.22em;
+  color: #fff;
+  opacity: 0.85;
+}
+
+.nav-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+
+.nav-toggle:hover {
+  border-color: var(--color-primary);
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.06);
+}
+
+/* Backdrop y panel arrancan invisibles/fuera de pantalla vía gsap.set en
+   Nav.jsx; las reglas de acá son solo el estado "cerrado" antes de que ese
+   efecto corra (evita un flash de panel visible en el primer paint) y la
+   base sobre la que GSAP anima. */
+.nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 910;
+  background: rgba(3, 4, 8, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.nav-backdrop[aria-hidden='false'] {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.nav-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 920;
+  width: min(380px, 86vw);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding: calc(68px + 2.5rem) 2rem 2.5rem;
+  background: rgba(6, 7, 12, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-y: auto;
+}
+
+.nav-panel[aria-hidden='true'] {
+  pointer-events: none;
+}
+
+.nav-panel-heading {
+  margin: 0 0 1rem;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.nav-section-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.nav-section-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.nav-section-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .nav-panel {
+    width: 100vw;
+  }
+}

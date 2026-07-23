@@ -1,0 +1,41 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Env files
+.env
+.env.*
+!.env.example
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Config local de Claude Code (permisos/sesión de este equipo, no del proyecto)
+.claude/
+
+# Documento de contexto interno para sesiones de Claude Code -log detallado
+# fase a fase, no pensado para el repositorio público (decisión explícita del
+# usuario en la Fase 47/48, ver historial de chat).
+CLAUDE.md
+
+# Imagen de referencia visual usada durante el desarrollo (comparación manual
+# contra el resultado real, Fase 36) -no es un asset que el sitio use.
+src/assets/textures/Hero/como debe quedar el fondo espacial.png

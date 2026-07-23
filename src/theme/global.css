@@ -1,0 +1,124 @@
+@import './fonts.css';
+
+/* Fase 27: reset global de box-sizing -no existía hasta ahora (ver
+   CLAUDE.md §12, componentes/Nav.jsx de la Fase 26 tuvo que parchear esto
+   localmente). Sin esto, cualquier elemento que combine width/100%/vw con
+   padding se desborda de su contenedor en content-box; causa confirmada de
+   varios de los cortes de layout en móvil que motivan esta fase. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --font-heading: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+
+  /* Paleta por defecto = Mercurio (CLAUDE.md §7). Se sobrescribe en runtime
+     por ThemeProvider vía GSAP cada vez que cambia el planeta activo. */
+  --color-primary: #8C8C8C;
+  --color-glow: #FFFFFF;
+  --color-secondary: #1A1A1A;
+  --color-bg: #030303;
+  --color-particle: #FFFFFF;
+  --color-text-secondary: #C6C6C6;
+  --color-border: #3D3D3D;
+
+  /* Fase 24: fundidos de máscara compartidos por todas las secciones -evita
+     definir el mismo linear-gradient a mano en cada .css-. "-soft" fundida
+     desde más adentro (28/72%) para elementos bajos como .infinite-band,
+     donde un 16% de una banda de ~90px es un fundido casi imperceptible; las
+     variantes -top/-bottom-only son para Hero (no tiene sección arriba) y
+     Footer (no tiene sección abajo). */
+  --section-fade: linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%);
+  --section-fade-soft: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+  --section-fade-bottom-only: linear-gradient(to bottom, black 0%, black 84%, transparent 100%);
+  --section-fade-top-only: linear-gradient(to bottom, transparent 0%, black 16%, black 100%);
+}
+
+/* Scrollbar nativa oculta (Fase 21): la reemplaza components/Scrollbar.jsx,
+   ligada al progreso real de Lenis en vez del thumb nativo del navegador.
+   Fase 27: overflow-x:hidden en html Y body -no solo uno- es la red de
+   seguridad contra desbordes horizontales de página completa. Encontrado en
+   esta misma fase: el panel de Nav.jsx CERRADO (fuera de pantalla vía
+   transform: translateX, nunca display:none) seguía sumando 25px al
+   scrollWidth del documento en viewports ≥640px -un elemento con position:
+   fixed trasladado fuera de vista todavía cuenta para el overflow
+   scrolleable del documento si nada lo recorta-. Con la excepción de este
+   propio caso (que además tiene overflow-x:hidden implícito porque nunca
+   debería generar scroll horizontal real), cualquier futuro componente
+   off-canvas/transform-based en el proyecto queda cubierto por este reset
+   en vez de tener que repetir la corrección caso por caso. */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overflow-x: hidden;
+}
+
+html::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Reset del margin default de 8px del user-agent stylesheet (nunca se había
+   quitado): quedaba enmascarado porque el background-color de body se
+   propaga al canvas completo (regla del root element en CSS2.1 §14.2), así
+   que nunca se vio como un borde de color distinto -pero SÍ insetaba 8px
+   reales cada sección respecto al viewport, invisible mientras todo tuviera
+   su propio padding/centrado, y visible recién en Fase 19 con la banda
+   horizontal infinita, pensada para llegar literalmente al borde. */
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background-color: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+}
+
+/* Fase 29: utilidad para contenido solo para lectores de pantalla (visible
+   condition: aria-live del carrusel horizontal, PlanetCard.jsx). Patrón
+   estándar -clip en vez de display:none para que siga siendo anunciado. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* cursor:none (Fase 21): components/Cursor.jsx lo reemplaza. Solo en
+   dispositivos de puntero fino -en touch, Cursor.jsx no se monta, y ahí
+   tampoco hay cursor real que ocultar-. El !important es deliberado: MUCHOS
+   elementos ya declaran su propio cursor:pointer (Carousel3D, Comparator,
+   etc.), más específico que un body{cursor:none} plano -sin esto, cada uno
+   seguiría mostrando el cursor nativo del sistema encima del personalizado.
+   No hay ningún input de texto en el proyecto que necesite conservar su
+   cursor nativo, así que no hace falta ninguna excepción. */
+@media (pointer: fine) {
+  * {
+    cursor: none !important;
+  }
+}
+
+.btn-primary {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: #0A0A0A;
+  background: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.75em 1.75em;
+  box-shadow: 0 0 20px var(--color-glow);
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.btn-primary:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 32px var(--color-glow);
+}

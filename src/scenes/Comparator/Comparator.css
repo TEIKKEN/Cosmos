@@ -1,0 +1,374 @@
+.comparator {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 1.5rem;
+  background: var(--color-bg);
+  overflow: hidden;
+  mask-image: var(--section-fade);
+  -webkit-mask-image: var(--section-fade);
+}
+
+/* Fase 33: reemplaza la nebulosa fija de la Fase 24 (una sola mancha con
+   var(--color-primary), el tema GLOBAL de la página) por 3 blobs atados a
+   los colorGlow de los planetas efectivamente seleccionados -la sección
+   reacciona a QUÉ se está comparando, no al tema activo del resto del
+   sitio-. Los 3 slots viven siempre en el DOM (ver Comparator.jsx) para que
+   `transition` anime tanto el cambio de color como el aparecer/desaparecer
+   del 3er blob, en vez de que ese blob salte de golpe al agregar/quitar el
+   tercer planeta. */
+.comparator-glow-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.comparator-glow-blob {
+  position: absolute;
+  width: min(48vw, 620px);
+  height: min(48vw, 620px);
+  border-radius: 50%;
+  filter: blur(100px);
+  mix-blend-mode: screen;
+  transition: background 0.6s ease, opacity 0.6s ease;
+}
+
+.comparator-glow-blob:nth-child(1) {
+  top: -14%;
+  left: 2%;
+}
+
+.comparator-glow-blob:nth-child(2) {
+  top: -10%;
+  right: 2%;
+}
+
+.comparator-glow-blob:nth-child(3) {
+  bottom: -20%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.comparator-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+
+.comparator-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.comparator-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  /* Fase 27: clamp en vez de un tamaño fijo -mismo criterio que el resto de
+     títulos grandes del sitio (Hero, Loader, Footer, SunMoon)-, escala
+     suave entre los anchos de referencia en vez de quedar chico en
+     desktop y sin margen en móvil. */
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.comparator-subtitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+}
+
+/* Selectores (Fase 15): mini-cards clicables, no dropdown -> coherente con
+   el resto de controles del proyecto (siempre botones reales, nunca <select>
+   nativo). El color de cada chip SELECCIONADO es el colorPrimary propio de
+   ESE planeta, no var(--color-primary) global. */
+.comparator-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.comparator-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.1rem;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.comparator-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.comparator-selector-label {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+}
+
+.comparator-selector-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.comparator-selector-remove:hover {
+  color: #fff;
+  border-color: var(--color-text-secondary);
+  transform: scale(1.05);
+  box-shadow: 0 0 12px var(--color-glow);
+}
+
+.comparator-selector-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Fase 33: chip con miniatura circular de textura real (mismo criterio que
+   PlanetInfo.jsx#planet-info-globe: background-size:cover sobre un círculo,
+   sin la rotación del carrusel -acá es un ícono de selección, no un
+   protagonista-), reemplaza el punto de color plano de la Fase 15. */
+.comparator-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35em 0.9em 0.35em 0.35em;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease,
+    background 0.25s ease;
+}
+
+.comparator-chip:hover:not(:disabled):not(.is-selected) {
+  border-color: var(--color-text-secondary);
+  color: #fff;
+  transform: scale(1.04);
+  box-shadow: 0 0 14px var(--color-glow);
+}
+
+.comparator-chip:hover:not(:disabled):not(.is-selected) .comparator-chip-globe {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+
+/* Estado activo (Fase 33): mismo lenguaje visual que el punto activo del
+   PlanetRail (Fase 28, planet-rail-dot[data-active]) -glow con el colorGlow
+   PROPIO del planeta + anillo blanco translúcido, nunca un borde azul
+   genérico-, aplicado acá sobre la miniatura de textura en vez de un punto. */
+.comparator-chip.is-selected {
+  font-weight: 700;
+  color: #fff;
+  border-color: var(--planet-accent);
+  background: color-mix(in srgb, var(--planet-accent) 16%, rgba(255, 255, 255, 0.03));
+}
+
+.comparator-chip.is-selected .comparator-chip-globe {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 14px var(--planet-glow);
+  transform: scale(1.08);
+}
+
+.comparator-chip:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.comparator-chip-globe {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+/* Fase 33: "Agregar un tercer planeta" gana entidad -el pulso del ícono
+   (GSAP, ver AddThirdPanel en Comparator.jsx) hace la mayor parte del
+   trabajo de "invitar al click"; acá solo se sube un poco el contraste del
+   ícono en reposo para que no lea como texto plano con un signo + al lado. */
+.comparator-add-third {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 16px;
+  border: 1px dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.comparator-add-third:hover {
+  border-color: var(--color-text-secondary);
+  color: #fff;
+  transform: scale(1.05);
+  box-shadow: 0 0 16px var(--color-glow);
+}
+
+.comparator-add-third-icon {
+  display: flex;
+  color: #fff;
+}
+
+/* Barras (Fase 15; glow/gradiente Fase 33) */
+.comparator-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.9rem;
+}
+
+.comparator-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.comparator-metric-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.comparator-metric-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+/* Fase 33: frase comparativa dinámica (comparatorMetrics.js#getSentence),
+   destacada -no es una aclaración secundaria, es el dato más legible de la
+   fila entera- con el color de acento del tema activo (var(--color-glow),
+   estructural, no de un planeta puntual: la frase mezcla dos/tres
+   planetas a la vez, atarla al color de uno solo sería arbitrario). */
+.comparator-metric-sentence {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: #fff;
+  text-shadow: 0 0 18px var(--color-glow);
+}
+
+.comparator-bar-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 180px;
+  align-items: center;
+  gap: 1rem;
+}
+
+.comparator-bar-planet {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Fase 33: mismo criterio que el chip del selector -reconocer el planeta
+   por su textura real, no solo por el color de la barra-, a menor escala
+   para no competir con la barra en sí. */
+.comparator-bar-planet-globe {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.comparator-bar-planet-name {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.comparator-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+/* Fase 33: gradiente (colorPrimary -> colorGlow, más claro hacia la punta
+   que crece) + glow externo en vez del color plano sólido de la Fase 15 -el
+   boxShadow ya venía parcialmente implementado, acá se refuerza y se le
+   agrega el gradiente interno. */
+.comparator-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: 999px;
+}
+
+.comparator-bar-value {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .comparator-bar-row {
+    grid-template-columns: 108px 1fr;
+    row-gap: 0.3rem;
+  }
+
+  .comparator-bar-value {
+    grid-column: 2 / 3;
+  }
+
+  .comparator-glow-blob {
+    width: 70vw;
+    height: 70vw;
+  }
+
+  .comparator-metric-sentence {
+    font-size: 0.95rem;
+  }
+}

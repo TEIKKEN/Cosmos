@@ -1,0 +1,106 @@
+/* Full-bleed: pensado para romper el max-width/padding del contenedor donde
+   se anide (Trivia.jsx). Antes usaba el truco clásico
+   left:50%/width:100vw/margin-left:-50vw, pero acá era innecesario -.trivia
+   y toda su cadena de ancestros hasta <body> ya son full-width, sin padding
+   ni max-width que romper- Y la causa real de un bug visual: .infinite-band
+   es un ITEM FLEX dentro de .trivia (display:flex; align-items:center), y
+   align-items:center centra según la MARGIN BOX del item; un
+   margin-left:-50vw la vuelve muy asimétrica (se extiende mucho más hacia
+   la izquierda que hacia la derecha), así que el centrado terminaba
+   corriendo el contenido visible varios px hacia la derecha -el hueco vacío
+   a la izquierda y el texto arrancando a mitad de palabra ("UPITER") que se
+   reportó-. width:100% no necesita ningún truco de posición y no tiene ese
+   problema. (De paso se encontró y corrigió otro bug relacionado, más
+   chico: el margin de 8px default de <body> nunca se había reseteado,
+   invisible en el resto del sitio porque el background-color de body se
+   propaga a todo el canvas, pero sí insetaba de verdad esta banda -ver
+   theme/global.css-.) */
+/* Fase 24: los border-top/bottom de 1px eran el único corte duro y literal
+   del proyecto -una línea recta contra .trivia-. El fundido de máscara
+   reemplaza esa costura por un desvanecido suave (mismo criterio que el
+   resto de las secciones, ver --section-fade en theme/global.css), y el tinte
+   de fondo se apoya en la nebulosa ambiental de .trivia en vez de encerrarse
+   en su propio rectángulo. */
+.infinite-band {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  overflow: hidden;
+  padding: 1.75rem 0;
+  background: rgba(255, 255, 255, 0.02);
+  mask-image: var(--section-fade-soft);
+  -webkit-mask-image: var(--section-fade-soft);
+}
+
+.infinite-band-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.infinite-band-set {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.infinite-band-item {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0 1.25rem;
+}
+
+/* Máscara de dos capas (mismo patrón que .carousel-caption/.sunmoon-morph):
+   contenedor overflow:hidden, capa base y capa de color-hover superpuestas. */
+.infinite-band-name {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.3em;
+  line-height: 1.3em;
+  cursor: default;
+}
+
+.infinite-band-name-layer {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.infinite-band-name-base {
+  position: relative;
+  color: var(--color-text-secondary);
+}
+
+.infinite-band-name-hover {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+}
+
+.infinite-band-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.infinite-band-separator {
+  font-size: 1.2rem;
+  color: var(--color-border);
+}
+
+@media (max-width: 640px) {
+  .infinite-band-name-layer {
+    font-size: 1.15rem;
+  }
+
+  .infinite-band-item {
+    gap: 0.6rem;
+    padding: 0 0.85rem;
+  }
+}
