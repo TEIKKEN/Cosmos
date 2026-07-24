@@ -404,12 +404,26 @@
   border-radius: 999px;
 }
 
+/* Corrección (2ª pasada, esta vez a nivel de la regla base): la primera
+   corrección solo tocó el breakpoint mobile, pero el desborde real estaba
+   TAMBIÉN -y sobre todo- en desktop: `.comparator-bar-row` fija la columna
+   del valor en un ancho EXACTO (180px en desktop, 130px 1fr 180px), y con
+   `white-space: nowrap` el texto de Temperatura ("167 °C promedio (-180 °C
+   a 430 °C)", ~241px de ancho real medido) no tiene forma de encajar en
+   esos 180px -se pinta 60px más allá del borde de la tarjeta, visible en
+   cualquier ancho de pantalla, no solo en mobile-. El resto de los valores
+   del Comparador ("57.9 millones de km", "9.81 m/s²"...) son lo bastante
+   cortos como para nunca necesitar una segunda línea, así que quitar
+   `nowrap`/agregar `min-width: 0` acá (en vez de solo en el media query)
+   no les cambia nada visualmente, y de paso deja de depender de que cada
+   breakpoint nuevo recuerde repetir el mismo fix. */
 .comparator-bar-value {
   font-family: var(--font-body);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
-  white-space: nowrap;
+  white-space: normal;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {
@@ -418,20 +432,8 @@
     row-gap: 0.3rem;
   }
 
-  /* Corrección: el valor de Temperatura ("167 °C promedio (-180 °C a
-     430 °C)") es mucho más largo que el resto de las métricas -con
-     `white-space: nowrap` (heredado, pensado para valores cortos de una
-     sola línea) ese texto fuerza un ancho intrínseco mayor al de la
-     columna, y como los ítems de grid no encogen por debajo de su
-     contenido por defecto (`min-width: auto`), el texto se salía
-     literalmente de la fila y de la tarjeta en vez de recortarse o
-     ajustarse-. `min-width: 0` deja que el ítem encoja hasta el ancho
-     real de la columna y `white-space: normal` permite que el texto
-     envuelva a una segunda línea cuando no entra, en vez de desbordar. */
   .comparator-bar-value {
     grid-column: 2 / 3;
-    min-width: 0;
-    white-space: normal;
   }
 
   .comparator-glow-blob {
