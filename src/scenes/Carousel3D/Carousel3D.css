@@ -64,17 +64,32 @@
    sitio) para que tenga contraste garantizado sin depender del fondo de
    turno, más el ícono de arrastre para reforzar el mensaje sin necesidad de
    leer el texto completo. Fondo SÓLIDO (no backdrop-filter): el resto de
-   esta misma fase reduce blur de fondo en otros lados por rendimiento en
-   Android, así que no tendría sentido agregar uno nuevo acá -un alpha más
-   alto sin blur da un contraste igual de garantizado, sin el costo de
-   composición extra. */
+   esa fase reduce blur de fondo en otros lados por rendimiento en Android,
+   así que no tendría sentido agregar uno nuevo acá -un alpha más alto sin
+   blur da un contraste igual de garantizado, sin el costo de composición
+   extra.
+   Fase 52: seguía sin notarse lo suficiente -era el primer hijo del flex
+   column centrado de `.carousel-scene`, así que vivía a mitad de altura de
+   la sección junto con el resto del contenido, no arriba del todo-. Pasa a
+   `position: absolute` anclado cerca del borde SUPERIOR de la sección (pedido
+   explícito del usuario), debajo de la Nav fija (68px, Nav.css) con margen
+   de sobra. Al salir del flujo del flex, el track y el indicador de abajo
+   quedan centrados entre sí en el espacio restante -sin hueco donde antes
+   estaba el hint-, así que no hace falta ningún otro ajuste de layout. El
+   ícono de arrastre ahora se mece suavemente en el eje horizontal
+   (`carousel-hint-nudge`) -mismo eje que el propio gesto de arrastre que
+   describe- para que se note incluso con un vistazo rápido, no solo por
+   contraste estático. */
 .carousel-hint {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  top: clamp(84px, 11vh, 116px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0 auto;
+  max-width: min(92vw, 420px);
   padding: 0.55rem 1.1rem;
   border-radius: 999px;
   background: rgba(8, 8, 14, 0.78);
@@ -91,6 +106,17 @@
 .carousel-hint-icon {
   flex-shrink: 0;
   color: var(--color-primary);
+  animation: carousel-hint-nudge 1.8s ease-in-out infinite;
+}
+
+@keyframes carousel-hint-nudge {
+  0%,
+  100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
 }
 
 /* El track es más ancho que su contenedor a propósito (width: max-content,
@@ -357,6 +383,17 @@
 }
 
 @media (max-width: 900px) {
+  /* Fase 52: mismo motivo que el padding-top de la Fase 52 en el breakpoint
+     de 560px -sin esto, el título del planeta llegaba a tocar el borde
+     inferior de la píldora del hint (confirmado con getBoundingClientRect a
+     768px: ~0px de margen real entre ambos). Valor más chico que el de
+     mobile angosto porque acá la tarjeta ya vuelve al layout de fila
+     (editorial + globo lado a lado, ver comentario del breakpoint de
+     560px), naturalmente menos alta. */
+  .carousel-scene {
+    padding-top: 48px;
+  }
+
   .carousel-card {
     padding: 3rem 6vw;
     gap: 2rem;
@@ -420,9 +457,24 @@
     grid-template-columns: 1fr;
   }
 
+  /* Fase 52: en mobile el contenido de la tarjeta centrada arranca muy
+     cerca del borde superior de la sección (título+tagline+globo+grilla ya
+     ocupan casi toda la altura del viewport, así que `justify-content:
+     center` deja poco margen arriba) -sin este padding, el título del
+     planeta quedaba tapado detrás de la píldora del hint, confirmado con
+     getBoundingClientRect (se solapaban ~34px). Empuja el grupo centrado
+     (track + indicador, los únicos hijos que le quedan al flex una vez que
+     el hint pasó a `position: absolute`) hacia abajo lo suficiente para
+     dejarle lugar real al hint, sin tocar el layout interno de la tarjeta. */
+  .carousel-scene {
+    padding-top: 92px;
+  }
+
   .carousel-hint {
+    top: 78px;
+    width: min(88vw, 320px);
     font-size: 0.68rem;
-    padding: 0 1.5rem;
+    padding: 0.45rem 0.9rem;
   }
 
   .carousel-focus-glow {

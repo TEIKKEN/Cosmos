@@ -43,11 +43,30 @@
 
 /* Activo: se estira a píldora + color/glow real del planeta (nunca gris
    genérico, CLAUDE.md §7) -mismo lenguaje de "activo" que PlanetRail, solo
-   que expresado como una barra en vez de un anillo. */
+   que expresado como una barra en vez de un anillo.
+   Fase 52: el diseño quedaba correcto pero estático -pedido explícito de
+   "más vida"-. El glow respira (box-shadow oscilando de intensidad) en vez
+   de quedar fijo en un solo valor, mismo criterio de "nunca estático" que
+   ya aplica el resto del proyecto (CLAUDE.md §2) y el mismo patrón que ya
+   usa el botón "+" del Comparador (Fase 35, pulso infinito) -sigue siendo
+   solo `box-shadow`/`transform` en un único elemento, sin imágenes ni
+   partículas nuevas, no reintroduce el costo que la Fase 51 quiso evitar. */
 .carousel-indicator-dot[data-focused='true']::before {
   width: 26px;
   background: var(--planet-accent);
-  box-shadow: 0 0 10px 2px var(--planet-glow);
+  animation: carousel-indicator-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes carousel-indicator-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px 1px var(--planet-glow);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 16px 5px var(--planet-glow);
+    transform: scale(1.08);
+  }
 }
 
 @media (max-width: 560px) {
