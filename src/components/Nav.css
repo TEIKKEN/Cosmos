@@ -44,6 +44,24 @@
   -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
 }
 
+/* Fase 51 (rendimiento en Android): esta barra es `position: fixed` y su
+   `::before` recompone su blur en CADA frame que algo detrás cambia -es
+   decir, todo el scroll, siempre, en cualquier página del sitio-. En GPUs
+   móviles de gama media/baja (el caso que pide esta fase) `backdrop-filter`
+   con un radio grande es de los costos de composición más caros que existen
+   en CSS. `pointer: coarse` (touch, cubre efectivamente todo Android real,
+   a diferencia de un breakpoint por ancho que también afectaría tablets/
+   laptops táctiles de escritorio sin necesidad) baja el radio a la mitad y
+   sube un poco el alpha del color de fondo para compensar la menor
+   difuminación, sin cambiar nada en desktop con mouse.*/
+@media (pointer: coarse) {
+  .nav::before {
+    background: rgba(3, 4, 8, 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
 .nav-inner {
   position: relative;
   z-index: 1;
@@ -65,7 +83,14 @@
   opacity: 0.85;
 }
 
-.nav-toggle {
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.nav-toggle,
+.nav-sound-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -79,10 +104,24 @@
   transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
 }
 
-.nav-toggle:hover {
+.nav-toggle:hover,
+.nav-sound-toggle:hover {
   border-color: var(--color-primary);
   background: rgba(255, 255, 255, 0.08);
   transform: scale(1.06);
+}
+
+/* Discreto por diseño (§ Fase 49): mismo tamaño/forma que el botón de
+   hamburguesa, pero sin llamar la atención por sí solo -el ícono muted
+   (VolumeX) queda a menor opacidad que el resto de la nav hasta que el
+   usuario lo activa, para no competir visualmente con el logo. */
+.nav-sound-toggle {
+  width: 38px;
+  height: 38px;
+}
+
+.nav-sound-toggle[aria-pressed='false'] {
+  opacity: 0.55;
 }
 
 /* Backdrop y panel arrancan invisibles/fuera de pantalla vía gsap.set en

@@ -23,18 +23,36 @@
 // que no existe ningún tween de auto-drift ni temporizador de reanudación,
 // esa clase de conflicto es estructuralmente imposible -Draggable es la
 // ÚNICA cosa que escribe `x` en cualquier momento-. El carrusel ahora
-// avanza solo por drag/swipe o por click en el indicador de puntos
-// (`CarouselIndicator.jsx`, nuevo) / el dock de miniaturas (`CarouselDock`,
-// Fase 37) -nunca solo.
+// avanza solo por drag/swipe o por click en el dock de miniaturas
+// (`CarouselDock`, Fase 37) -nunca solo.
+//
+// Fase 47: se eliminó el indicador de puntos propio del carrusel (Fase 43,
+// `CarouselIndicator.jsx`) -duplicaba al selector persistente global
+// (`PlanetRail`, Fase 28), dos elementos mostrando la misma información sin
+// comunicarse entre sí-. En su lugar, el track se sincroniza en las dos
+// direcciones con `activePlanetId` del store: seleccionar un planeta desde
+// CUALQUIER punto de la app (rail, SolarSystem, el propio dock) mueve el
+// track hasta esa tarjeta; arrastrar/clickear una tarjeta sigue actualizando
+// el store como ya hacía. `lastSyncedPlanetIdRef` evita el loop -solo se
+// anima el track hacia `activePlanetId` cuando ese cambio NO se originó acá
+// mismo-.
 import { useLayoutEffect, useRef, useState } from 'react'
+import { MoveHorizontal } from 'lucide-react'
 import gsap from 'gsap'
 import { Draggable } from 'gsap/Draggable'
 import { PLANETS } from '../../data/planets'
 import { useThemeStore } from '../../theme/useThemeStore'
+import { useAudioStore } from '../../theme/useAudioStore'
 import { PlanetCard } from './PlanetCard'
-import { CarouselDock } from './CarouselDock'
 import { CarouselIndicator } from './CarouselIndicator'
 import './Carousel3D.css'
+
+// Fase 51: `CarouselDock.jsx` (Fase 37, miniaturas con textura por planeta)
+// se reemplazó por `CarouselIndicator.jsx` -fila de puntos convencional,
+// sin `background-image` por ítem- pedido explícitamente por rendimiento y
+// porque como indicador de posición costaba leerse de un vistazo. Mismo
+// contrato de props (`focusedPlanetId`/`onSelect`), cero cambios en la
+// lógica de abajo.
 
 gsap.registerPlugin(Draggable)
 
@@ -94,28 +112,73 @@ export function Carousel3D() {
   const containerWidthRef = useRef(0)
   const pointerStartRef = useRef(null)
   const draggedFlagRef = useRef(false)
+  // Fase 47: último planeta que ESTE carrusel ya escribió en el store (por
+  // drag, click de tarjeta/dock o teclado). Mientras `activePlanetId`
+  // coincida con esta ref, el efecto de sincronización externa no tiene
+  // nada que hacer -así un cambio que se originó acá mismo no se anima una
+  // segunda vez ni dispara un loop.
+  const lastSyncedPlanetIdRef = useRef(null)
 
   const [spinDurations] = useState(createSpinDurations)
   const [focusedPlanetId, setFocusedPlanetId] = useState(PLANETS[0].id)
   const activePlanetId = useThemeStore((state) => state.activePlanetId)
   const setActivePlanet = useThemeStore((state) => state.setActivePlanet)
 
+  // Centra el track sobre la tarjeta de `planetId` (copia del medio, destino
+  // estable, Fase 43) y opcionalmente anima el recorrido -nunca un salto en
+  // seco salvo que se pida explícitamente (posicionamiento inicial al
+  // montar). Único punto que calcula esta posición: lo usan el click de
+  // dock, el efecto de sincronización externa y el montaje inicial.
+  const moveTrackToPlanet = (planetId, { animate = true } = {}) => {
+    const track = trackRef.current
+    const width = singleSetWidthRef.current
+    const containerWidth = containerWidthRef.current
+    if (!track || !width || !containerWidth) return false
+    const pitch = width / N
+    const planetIndex = PLANETS.findIndex((p) => p.id === planetId)
+    if (planetIndex === -1) return false
+    const flatIndex = N + planetIndex
+    const targetX = containerWidth / 2 - flatIndex * pitch - pitch / 2
+    if (animate) {
+      gsap.to(track, { x: targetX, duration: SNAP_DURATION, ease: 'power2.inOut', overwrite: true })
+    } else {
+      gsap.set(track, { x: targetX })
+    }
+    return true
+  }
+
+  // Marca el planeta como "ya sincronizado por este carrusel" y recién
+  // entonces escribe en el store -en ese orden, para que si el store dispara
+  // el efecto de sincronización externa en el mismo tick, la ref ya
+  // coincida y ese efecto no haga nada.
+  const selectPlanet = (planetId) => {
+    lastSyncedPlanetIdRef.current = planetId
+    setActivePlanet(planetId)
+  }
+
   useLayoutEffect(() => {
     const scene = sceneRef.current
     const track = trackRef.current
     if (!scene || !track) return undefined
 
-    // Fase 43: sin auto-drift, el track arranca fijo en x=0 (siempre la
-    // primera copia del set, Mercurio) -antes `buildAutoTween(0)` hacía este
-    // `gsap.set` como efecto colateral de construir el tween automático; acá
-    // es la única razón de ser de `measure()` en el montaje.
+    // Fase 43: sin auto-drift, el track arranca fijo -antes `buildAutoTween(0)`
+    // hacía este `gsap.set` como efecto colateral de construir el tween
+    // automático; acá es la única razón de ser de `measure()` en el montaje.
+    // Fase 47: el destino inicial ya no es siempre Mercurio -se lee el
+    // `activePlanetId` real del store al momento de montar (`getState()`,
+    // no el valor reactivo del hook, porque este efecto corre una sola vez)
+    // para que una selección hecha antes de llegar a esta sección -desde el
+    // rail o desde Sistema Solar- ya se vea reflejada apenas el carrusel
+    // aparece, sin un salto animado de más.
     function measure() {
       singleSetWidthRef.current = track.scrollWidth / COPIES
       containerWidthRef.current = scene.clientWidth
     }
 
     measure()
-    gsap.set(track, { x: 0 })
+    const initialPlanetId = useThemeStore.getState().activePlanetId
+    moveTrackToPlanet(initialPlanetId, { animate: false })
+    lastSyncedPlanetIdRef.current = initialPlanetId
 
     function handleResize() {
       measure()
@@ -172,6 +235,13 @@ export function Carousel3D() {
         nextEl?.classList.add('is-focused')
         nextEl?.setAttribute('aria-hidden', 'false')
         if (nextEl) nextEl.tabIndex = 0
+        // Fase 49: whoosh acá, no en selectPlanet/moveTrackToPlanet -este es
+        // el único punto que detecta un cambio real de PROTAGONISTA sin
+        // importar la causa (drag, click de tarjeta/dock, o sincronización
+        // externa desde el rail/SolarSystem, Fase 47/48), y se salta la
+        // asignación inicial de foco al montar (`lastFocused === -1`, todavía
+        // no hay ningún "cambio" real desde la perspectiva del usuario).
+        if (lastFocused !== -1) useAudioStore.getState().playWhoosh()
         lastFocused = bestIndex
         updateFocusGlow(CARD_LIST[bestIndex].planet)
         setFocusedPlanetId(CARD_LIST[bestIndex].planet.id)
@@ -185,6 +255,21 @@ export function Carousel3D() {
       gsap.ticker.remove(tick)
     }
   }, [])
+
+  // Fase 47: sincronización externa -> carrusel. Corre en cada cambio de
+  // `activePlanetId` (rail persistente, click en un planeta de Sistema
+  // Solar, o cualquier otro `setActivePlanet` futuro). Si el planeta ya es
+  // el que ESTE carrusel acaba de escribir (`selectPlanet`), no hace nada
+  // -evita el loop y evita re-animar un movimiento que el propio drag/click
+  // ya resolvió-. Declarado como `useLayoutEffect` (no `useEffect`) para que
+  // corra en el mismo commit que el efecto de montaje de arriba: al montar,
+  // la ref ya quedó sincronizada por ese efecto, así que esta pasada inicial
+  // no dispara ninguna animación de más.
+  useLayoutEffect(() => {
+    if (activePlanetId === lastSyncedPlanetIdRef.current) return
+    const moved = moveTrackToPlanet(activePlanetId, { animate: true })
+    if (moved) lastSyncedPlanetIdRef.current = activePlanetId
+  }, [activePlanetId])
 
   // Distingue click de arrastre por la distancia recorrida por el puntero
   // entre down y up (Fase 29, sin cambios de mecánica en la Fase 43) -el
@@ -231,7 +316,7 @@ export function Carousel3D() {
     const snappedX = -planetIndex * pitch
 
     gsap.to(track, { x: snappedX, duration: SNAP_DURATION, ease: 'power2.out', overwrite: true })
-    setActivePlanet(PLANETS[planetIndex].id)
+    selectPlanet(PLANETS[planetIndex].id)
   }
 
   const handleCardClick = (planetId) => {
@@ -239,31 +324,18 @@ export function Carousel3D() {
       draggedFlagRef.current = false
       return
     }
-    setActivePlanet(planetId)
+    selectPlanet(planetId)
   }
 
-  // Fase 37: click directo en una miniatura del dock o (Fase 43) en un punto
-  // del indicador -mismo tratamiento que un arrastre real: anima el track
-  // hasta esa tarjeta (nunca gsap.set en seco) y retemiza de inmediato
-  // (mismo criterio que Nav.jsx/PlanetRail.jsx). Fase 43: ya no
-  // pausa/reprograma auto-drift -no existe-.
+  // Fase 37: click directo en una miniatura del dock -mismo tratamiento que
+  // un arrastre real: anima el track hasta esa tarjeta (nunca gsap.set en
+  // seco, vía `moveTrackToPlanet`) y retemiza de inmediato (mismo criterio
+  // que Nav.jsx/PlanetRail.jsx). Fase 47: ahora comparte la posición del
+  // destino (copia del medio, destino estable) con el efecto de
+  // sincronización externa en vez de recalcularla acá.
   const handleJumpToPlanet = (planetId) => {
-    const track = trackRef.current
-    const width = singleSetWidthRef.current
-    const containerWidth = containerWidthRef.current
-    if (!track || !width || !containerWidth) return
-    const pitch = width / N
-
-    const planetIndex = PLANETS.findIndex((p) => p.id === planetId)
-    if (planetIndex === -1) return
-    // Copia del medio (copyIndex 1) como destino estable -cualquiera de las
-    // 3 copias es visualmente equivalente, pero fijar siempre la del medio
-    // evita que el destino salte de copia en copia entre clicks sucesivos.
-    const flatIndex = N + planetIndex
-    const targetX = containerWidth / 2 - flatIndex * pitch - pitch / 2
-
-    gsap.to(track, { x: targetX, duration: SNAP_DURATION, ease: 'power2.inOut', overwrite: true })
-    setActivePlanet(planetId)
+    const moved = moveTrackToPlanet(planetId, { animate: true })
+    if (moved) selectPlanet(planetId)
   }
 
   return (
@@ -271,7 +343,16 @@ export function Carousel3D() {
       <span className="carousel-focus-glow" ref={glowARef} aria-hidden="true" />
       <span className="carousel-focus-glow" ref={glowBRef} aria-hidden="true" />
 
-      <p className="carousel-hint">Arrastrá o tocá un planeta para explorar</p>
+      {/* Fase 51: apenas se notaba contra el fondo estrellado (opacidad baja,
+          sin contraste propio) -el usuario no llegaba a darse cuenta de que
+          el carrusel se arrastra. Ahora vive en una píldora con fondo propio
+          + ícono, mismo patrón visual que cualquier chip del resto del sitio
+          (Comparador, PlanetRail), en vez de depender solo del contraste de
+          texto sobre el espacio. */}
+      <p className="carousel-hint">
+        <MoveHorizontal size={16} className="carousel-hint-icon" aria-hidden="true" />
+        Arrastrá o tocá un planeta para explorar
+      </p>
 
       <div
         className="carousel-track"
@@ -294,19 +375,12 @@ export function Carousel3D() {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onCardClick={() => handleCardClick(planet.id)}
-            onSelect={() => setActivePlanet(planet.id)}
+            onSelect={() => selectPlanet(planet.id)}
           />
         ))}
       </div>
 
-      {/* Fase 43: indicador de posición explícito -distinto del dock de
-          miniaturas de más abajo (Fase 37) y del PlanetRail persistente
-          (Fase 28)-, un punto por planeta con el color de ESE planeta,
-          resaltado el que está actualmente en foco. También sirve como
-          navegación directa (comparte el mismo handler que el dock). */}
       <CarouselIndicator focusedPlanetId={focusedPlanetId} onSelect={handleJumpToPlanet} />
-
-      <CarouselDock focusedPlanetId={focusedPlanetId} onSelect={handleJumpToPlanet} />
 
       <span className="sr-only" aria-live="polite">
         Planeta seleccionado: {PLANETS.find((p) => p.id === activePlanetId)?.name}

@@ -57,18 +57,40 @@
   mix-blend-mode: screen;
 }
 
+/* Fase 51: antes era texto plano a 0.65 de opacidad, sin ningún fondo
+   propio -contra el starfield del Hero/fondo galáctico se perdía casi por
+   completo, el usuario no llegaba a leer la instrucción-. Ahora es una
+   píldora con fondo propio (mismo idioma que cualquier chip del resto del
+   sitio) para que tenga contraste garantizado sin depender del fondo de
+   turno, más el ícono de arrastre para reforzar el mensaje sin necesidad de
+   leer el texto completo. Fondo SÓLIDO (no backdrop-filter): el resto de
+   esta misma fase reduce blur de fondo en otros lados por rendimiento en
+   Android, así que no tendría sentido agregar uno nuevo acá -un alpha más
+   alto sin blur da un contraste igual de garantizado, sin el costo de
+   composición extra. */
 .carousel-hint {
   position: relative;
   z-index: 1;
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 auto;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  background: rgba(8, 8, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-family: var(--font-heading);
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-text-secondary);
-  opacity: 0.65;
+  color: #fff;
   text-align: center;
+}
+
+.carousel-hint-icon {
+  flex-shrink: 0;
+  color: var(--color-primary);
 }
 
 /* El track es más ancho que su contenedor a propósito (width: max-content,

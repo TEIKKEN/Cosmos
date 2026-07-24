@@ -116,7 +116,7 @@ const NOISE_GLSL = `
 // velocidad del modo (ver Nebula más abajo), así el shader no necesita saber
 // nada de "velocidad".
 const NebulaMaterial = shaderMaterial(
-  { uTime: 0, uColor: new THREE.Color('#8C8C8C'), uOpacity: 0.4, uFade: 1 },
+  { uTime: 0, uColor: new THREE.Color('#8C8C8C'), uOpacity: 0.4, uFade: 1, uSimplified: 0 },
   `
     varying vec2 vUv;
     void main() {
@@ -129,6 +129,7 @@ const NebulaMaterial = shaderMaterial(
     uniform vec3 uColor;
     uniform float uOpacity;
     uniform float uFade;
+    uniform float uSimplified;
     varying vec2 vUv;
 
     ${NOISE_GLSL}
@@ -140,12 +141,25 @@ const NebulaMaterial = shaderMaterial(
     // va incluso en dirección contraria para que no se sincronicen visualmente).
     // El color mezcla 3 tonos de uColor -oscuro/base/claro- según esas dos
     // capas en vez de pintar uColor plano, dando sensación de volumen.
+    //
+    // Fase 50: uSimplified (uniform, no varying -> misma rama para los 4
+    // vértices del plano, sin costo de divergencia real en la GPU) salta el
+    // segundo fbm() por completo -la mitad del costo de este fragment
+    // shader, cada fbm() ya son 5 iteraciones de noise()- cuando esta capa es
+    // la SALIENTE de un crossfade (Hero.jsx, ver SpaceBackground). Solo se
+    // activa mientras uFade va camino a 0 -la pérdida de detalle fino nunca
+    // es perceptible en algo que se está desvaneciendo-, nunca en la capa
+    // ENTRANTE ni en reposo (calidad completa restaurada apenas termina de
+    // desvanecerse y se desmonta).
     void main() {
       vec2 uvLarge = vUv * 3.0 + vec2(uTime * 0.015, uTime * 0.008);
       float nLarge = fbm(uvLarge);
 
-      vec2 uvFine = vUv * 9.0 + vec2(-uTime * 0.05, uTime * 0.035);
-      float nFine = fbm(uvFine);
+      float nFine = nLarge;
+      if (uSimplified < 0.5) {
+        vec2 uvFine = vUv * 9.0 + vec2(-uTime * 0.05, uTime * 0.035);
+        nFine = fbm(uvFine);
+      }
 
       float n = mix(nLarge, nFine, 0.3);
 
@@ -165,7 +179,7 @@ const NebulaMaterial = shaderMaterial(
 // difusa) y en forma (plano alto y angosto con caída vertical, no un
 // cuadrado uniforme).
 const AuroraMaterial = shaderMaterial(
-  { uTime: 0, uColor: new THREE.Color('#8FD3FF'), uOpacity: 0.55, uFade: 1 },
+  { uTime: 0, uColor: new THREE.Color('#8FD3FF'), uOpacity: 0.55, uFade: 1, uSimplified: 0 },
   `
     varying vec2 vUv;
     void main() {
@@ -178,13 +192,20 @@ const AuroraMaterial = shaderMaterial(
     uniform vec3 uColor;
     uniform float uOpacity;
     uniform float uFade;
+    uniform float uSimplified;
     varying vec2 vUv;
 
     ${NOISE_GLSL}
 
+    // Fase 50: mismo criterio que NebulaMaterial -uSimplified salta el
+    // fbm() de warp (queda una onda seno lisa, sin distorsión) solo en la
+    // capa SALIENTE de un crossfade, mientras se desvanece.
     void main() {
       vec2 uv = vUv;
-      float warp = fbm(vec2(uv.x * 2.2, uv.y * 1.4 + uTime * 0.05)) * 2.0;
+      float warp = 0.0;
+      if (uSimplified < 0.5) {
+        warp = fbm(vec2(uv.x * 2.2, uv.y * 1.4 + uTime * 0.05)) * 2.0;
+      }
       float band = sin(uv.x * 8.0 + warp + uTime * 0.6);
       float curtain = smoothstep(0.15, 1.0, band * 0.5 + 0.5);
       float vertical = smoothstep(0.0, 0.35, uv.y) * smoothstep(1.0, 0.55, uv.y);
@@ -260,7 +281,7 @@ function StarField({ count, speed, color = '#FFFFFF', fade }) {
 // haze (Venus/Júpiter): plano con nube fbm difusa, igual que la nebulosa
 // original de la Fase 4, ahora con velocidad propia del modo y uFade para el
 // cross-fade.
-function Nebula({ color, opacity, fade, speed }) {
+function Nebula({ color, opacity, fade, speed, simplified = false }) {
   const materialRef = useRef(null)
 
   useFrame((state) => {
@@ -271,7 +292,14 @@ function Nebula({ color, opacity, fade, speed }) {
   return (
     <mesh position={[0, 0, -80]}>
       <planeGeometry args={[400, 400, 1, 1]} />
-      <nebulaMaterial ref={materialRef} uColor={color} uOpacity={opacity} transparent depthWrite={false} />
+      <nebulaMaterial
+        ref={materialRef}
+        uColor={color}
+        uOpacity={opacity}
+        uSimplified={simplified ? 1 : 0}
+        transparent
+        depthWrite={false}
+      />
     </mesh>
   )
 }
@@ -280,7 +308,7 @@ function Nebula({ color, opacity, fade, speed }) {
 // detrás del resto de la escena. `opacity` antes era un 0.55 fijo en el JSX;
 // ahora es parámetro (Fase 31) para poder subirlo por planeta (PARTICLE_TUNING_BY_PLANET)
 // sin tocar el shader.
-function Aurora({ color, opacity = 0.55, fade, speed }) {
+function Aurora({ color, opacity = 0.55, fade, speed, simplified = false }) {
   const materialRef = useRef(null)
 
   useFrame((state) => {
@@ -291,7 +319,14 @@ function Aurora({ color, opacity = 0.55, fade, speed }) {
   return (
     <mesh position={[0, 0, -70]}>
       <planeGeometry args={[420, 260, 1, 1]} />
-      <auroraMaterial ref={materialRef} uColor={color} uOpacity={opacity} transparent depthWrite={false} />
+      <auroraMaterial
+        ref={materialRef}
+        uColor={color}
+        uOpacity={opacity}
+        uSimplified={simplified ? 1 : 0}
+        transparent
+        depthWrite={false}
+      />
     </mesh>
   )
 }
@@ -399,12 +434,12 @@ const RING_COUNT = 1400
 // rings (Saturno): anillo plano de partículas orbitando en un plano fijo
 // (ligeramente inclinado, como el real) alrededor del centro de la escena,
 // en vez de la cáscara esférica que usa StarField.
-function RingField({ color, fade, speed }) {
+function RingField({ color, fade, speed, count = RING_COUNT }) {
   const groupRef = useRef(null)
   const materialRef = useRef(null)
   const [positions, sizes] = useMemo(
-    () => generateRing(RING_COUNT, RING_INNER_RADIUS, RING_OUTER_RADIUS, RING_THICKNESS),
-    [],
+    () => generateRing(count, RING_INNER_RADIUS, RING_OUTER_RADIUS, RING_THICKNESS),
+    [count],
   )
 
   useFrame((_, delta) => {
@@ -430,21 +465,48 @@ function RingField({ color, fade, speed }) {
 // (dust/storm) de ESTE modo -nunca cambia qué técnica se usa, solo cuánto se
 // nota-. rings/coldStars no lo reciben: ningún planeta actual necesitó
 // ajustarlos.
-function AtmosphereLayer({ mode, color, fade, speedMultiplier, starDensity, nebulaOpacity, intensity = 1 }) {
+//
+// Fase 50: `reducedQuality` -solo `true` para la capa SALIENTE de un
+// crossfade (ver SpaceBackground más abajo), nunca para la entrante ni en
+// reposo- recorta densidad de partículas (~35% del conteo normal en
+// dust/storm/rings/coldStars) y activa `uSimplified` en los shaders de
+// haze/aurora. Hallazgo real de esta fase, medido con Playwright antes de
+// tocar código: clickear varios planetas seguidos en el rail (menos de
+// TRANSITION_DURATION entre cada uno, plausible con un usuario apurado)
+// nunca deja que un crossfade anterior termine de asentarse, así que casi
+// todo el tiempo hay DOS capas de partículas/shader completas montadas a la
+// vez -confirmado el peor caso medido de toda la auditoría, ~144fps de techo
+// (headless, sin cap real de framerate) cayendo a ~46fps durante una racha
+// de cambios de planeta, muy por debajo del resto de las interacciones
+// medidas (scroll, toggle Sol/Luna)-. Reducir específicamente la capa que
+// de todos modos se está desvaneciendo a invisible es la mitigación de
+// menor riesgo visual: para cuando termina su fade y se desmonta, la capa
+// entrante ya está a calidad completa, así que en reposo NADA cambia.
+function AtmosphereLayer({
+  mode,
+  color,
+  fade,
+  speedMultiplier,
+  starDensity,
+  nebulaOpacity,
+  intensity = 1,
+  reducedQuality = false,
+}) {
   const speed = (MODE_SPEED[mode] ?? MODE_SPEED.coldStars) * speedMultiplier
+  const countScale = reducedQuality ? 0.35 : 1
 
   switch (mode) {
     case 'haze':
-      return <Nebula color={color} opacity={nebulaOpacity * intensity} fade={fade} speed={speed} />
+      return <Nebula color={color} opacity={nebulaOpacity * intensity} fade={fade} speed={speed} simplified={reducedQuality} />
     case 'aurora':
-      return <Aurora color={color} opacity={0.55 * intensity} fade={fade} speed={speed} />
+      return <Aurora color={color} opacity={0.55 * intensity} fade={fade} speed={speed} simplified={reducedQuality} />
     case 'dust':
       return (
         <ErraticField
           color={color}
           fade={fade}
           speed={speed}
-          count={Math.round(500 * intensity)}
+          count={Math.round(500 * intensity * countScale)}
           jitter={0.6}
           burstFrequency={0.8}
         />
@@ -455,16 +517,16 @@ function AtmosphereLayer({ mode, color, fade, speedMultiplier, starDensity, nebu
           color={color}
           fade={fade}
           speed={speed}
-          count={Math.round(900 * intensity)}
+          count={Math.round(900 * intensity * countScale)}
           jitter={1.6}
           burstFrequency={2.2}
         />
       )
     case 'rings':
-      return <RingField color={color} fade={fade} speed={speed} />
+      return <RingField color={color} fade={fade} speed={speed} count={Math.round(RING_COUNT * countScale)} />
     case 'coldStars':
     default:
-      return <StarField count={starDensity} speed={speed} color={color} fade={fade} />
+      return <StarField count={Math.round(starDensity * countScale)} speed={speed} color={color} fade={fade} />
   }
 }
 
@@ -764,27 +826,36 @@ export function SpaceBackground({
         </Suspense>
       )}
       <StarField count={BASE_STAR_COUNT} speed={BASE_STAR_SPEED * speed} color={BASE_STAR_COLOR} />
-      {layers.map((layer) => (
-        <group key={layer.key}>
-          <AtmosphereLayer
-            mode={layer.mode}
-            color={layer.color}
-            fade={layer.fade}
-            speedMultiplier={speed}
-            starDensity={starDensity}
-            nebulaOpacity={nebulaOpacity}
-            intensity={layer.intensity}
-          />
-          {layer.extraGlowStars && (
-            <StarField
-              count={EXTRA_GLOW_STAR_COUNT}
-              speed={BASE_STAR_SPEED * speed * EXTRA_GLOW_STAR_SPEED_BOOST}
-              color={layer.glowColor ?? layer.color}
+      {layers.map((layer, i) => {
+        // Fase 50: cuando conviven 2 capas (crossfade en curso), la de
+        // índice 0 es siempre la SALIENTE (`useCrossfadeLayers` devuelve
+        // `[previous, current]`) -la única que recibe `reducedQuality-, y
+        // también se salta por completo su `extraGlowStars` (capa
+        // "bonus" de puntos tenues, prescindible mientras se desvanece).
+        const isOutgoing = layers.length === 2 && i === 0
+        return (
+          <group key={layer.key}>
+            <AtmosphereLayer
+              mode={layer.mode}
+              color={layer.color}
               fade={layer.fade}
+              speedMultiplier={speed}
+              starDensity={starDensity}
+              nebulaOpacity={nebulaOpacity}
+              intensity={layer.intensity}
+              reducedQuality={isOutgoing}
             />
-          )}
-        </group>
-      ))}
+            {layer.extraGlowStars && !isOutgoing && (
+              <StarField
+                count={EXTRA_GLOW_STAR_COUNT}
+                speed={BASE_STAR_SPEED * speed * EXTRA_GLOW_STAR_SPEED_BOOST}
+                color={layer.glowColor ?? layer.color}
+                fade={layer.fade}
+              />
+            )}
+          </group>
+        )
+      })}
     </group>
   )
 }

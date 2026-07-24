@@ -13,6 +13,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useTexture } from '@react-three/drei'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useAudioStore } from '../../theme/useAudioStore'
 import { SUN_MOON } from '../../data/celestialExtras'
 import { TRANSITION_DURATION, TRANSITION_EASE } from '../../theme/ThemeProvider'
 import {
@@ -244,6 +245,38 @@ export function SunMoon() {
   const [activeBody, setActiveBody] = useState('sun')
   const activeData = activeBody === 'sun' ? SUN : MOON
 
+  // Fase 49: loop de audio Sol/Luna, gateado a si la sección está
+  // efectivamente en viewport -a diferencia del ambiente espacial (global,
+  // suena en todo el sitio mientras isMuted sea false), este es un efecto
+  // LOCAL de esta sección, mismo criterio que su paleta de color local (más
+  // abajo, "no toca document.documentElement").
+  const [isInView, setIsInView] = useState(false)
+  const isAudioMuted = useAudioStore((state) => state.isMuted)
+  const crossfadeToBody = useAudioStore((state) => state.crossfadeToBody)
+  const stopBodyLoop = useAudioStore((state) => state.stopBodyLoop)
+
+  // Fase 50: mismo patrón que Hero.jsx (Fase 42) -DeferredMount (Fase 34)
+  // solo gatea el MONTAJE inicial y nunca desmonta, así que sin esto el
+  // <Canvas> de Sol/Luna (2 esferas + CameraFit, ambos con `useFrame`
+  // continuo) seguiría renderizando para siempre una vez montado, aunque el
+  // usuario haya vuelto a scrollear lejos hacia arriba. Deliberadamente
+  // SEPARADO del `isInView` de audio de arriba (Fase 49, umbral 80%/20% de
+  // ScrollTrigger, afinado para que el loop de sonido solo suene con la
+  // sección realmente en pantalla) -acá interesa lo opuesto, un margen bien
+  // generoso (600px, igual que Hero) para apagar recién bastante DESPUÉS de
+  // salir de pantalla, nunca justo en el borde-: cada señal sirve a un
+  // criterio distinto, no tiene sentido compartir una sola.
+  const [isNearViewport, setIsNearViewport] = useState(true)
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return undefined
+    const observer = new IntersectionObserver(([entry]) => setIsNearViewport(entry.isIntersecting), {
+      rootMargin: '600px 0px 600px 0px',
+    })
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
   // Posiciones iniciales de las capas de texto: fijadas una sola vez, mismo
   // criterio que el mount effect del caption del carrusel (Fase 10).
   useEffect(() => {
@@ -272,6 +305,38 @@ export function SunMoon() {
     }, sectionRef)
     return () => ctx.revert()
   }, [])
+
+  // Fase 49: entra/sale de viewport -umbral generoso (80%/20%, no pin) solo
+  // para saber si el loop de audio debe sonar en absoluto; la animación
+  // visual de entrada de arriba ya tiene su propio trigger (`once: true`),
+  // independiente de este.
+  useEffect(() => {
+    const trigger = ScrollTrigger.create({
+      trigger: sectionRef.current,
+      start: 'top 80%',
+      end: 'bottom 20%',
+      onEnter: () => setIsInView(true),
+      onEnterBack: () => setIsInView(true),
+      onLeave: () => setIsInView(false),
+      onLeaveBack: () => setIsInView(false),
+    })
+    return () => trigger.kill()
+  }, [])
+
+  // Fase 49: único punto que dispara el crossfade Sol/Luna -reacciona a
+  // `activeBody` (cambia en `toggleBody` vía `tl.call` a t=0, mismo momento
+  // en que arranca la timeline visual), a si la sección está en viewport y a
+  // `isMuted`. Deliberadamente NO se llama a `crossfadeToBody` a mano desde
+  // `toggleBody` -eso duplicaría la llamada con esta reacción a `activeBody`
+  // y competiría por el mismo fade-. Misma duración que la timeline visual
+  // (`TL_DURATION`) para que color y audio transicionen parejo.
+  useEffect(() => {
+    if (isInView && !isAudioMuted) {
+      crossfadeToBody(activeBody, TL_DURATION * 1000)
+    } else {
+      stopBodyLoop()
+    }
+  }, [isInView, isAudioMuted, activeBody, crossfadeToBody, stopBodyLoop])
 
   // Fase 24: color-bleed ligado al scroll. SunMoon es la ÚNICA sección con un
   // choque de color real -- --sunmoon-bg/glow son hardcodeados (sunMoonLayout.js),
@@ -450,7 +515,10 @@ export function SunMoon() {
             Sol activo (ver SunMoon.css), así que la Luna queda sin ningún
             cambio visual. */}
         <div className="sun-moon-flare" aria-hidden="true" />
-        <Canvas camera={{ position: CAMERA_POSITION, fov: SUN_MOON_FOV_DEG }}>
+        <Canvas
+          camera={{ position: CAMERA_POSITION, fov: SUN_MOON_FOV_DEG }}
+          frameloop={isNearViewport ? 'always' : 'never'}
+        >
           <ambientLight intensity={0.25} />
           <pointLight position={[3, 2, 4]} intensity={45} color="#DCE6FF" />
           <Sphere meshRef={sunMeshRef} body={SUN} isSun />

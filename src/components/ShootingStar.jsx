@@ -14,6 +14,7 @@
 // por frame de arrastre).
 import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
+import { useAudioStore } from '../theme/useAudioStore'
 import './ShootingStar.css'
 
 const MIN_DELAY_MS = 20000
@@ -78,6 +79,12 @@ function spawnStar(layer) {
   // exactamente en la dirección opuesta al recorrido, sin calcular su
   // propio ángulo por separado.
   gsap.set(star, { x: startX, y: startY, rotation: angleDeg, opacity: 0 })
+
+  // Fase 49: el efecto de sonido se dispara en el mismo tick que la
+  // timeline visual arranca (nunca antes, nunca en un callback separado con
+  // su propio delay) -mismo criterio de "sin lag perceptible" que pide el
+  // prompt-. `playShootingStar` ya respeta `isMuted` internamente.
+  useAudioStore.getState().playShootingStar()
 
   const tl = gsap.timeline({ onComplete: () => star.remove() })
   tl.to(star, { x: endX, y: endY, duration, ease: 'none' }, 0)

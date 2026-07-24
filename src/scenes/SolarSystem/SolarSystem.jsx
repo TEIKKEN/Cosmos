@@ -205,13 +205,32 @@ function OrbitingPlanet({ planet, orbitRadius, planetRadius, speed, onSelect }) 
 
 export function SolarSystem() {
   const setActivePlanet = useThemeStore((state) => state.setActivePlanet)
+  const sectionRef = useRef(null)
+
+  // Fase 50: mismo patrón que Hero.jsx (Fase 42) -DeferredMount (Fase 34)
+  // solo gatea el MONTAJE inicial y nunca desmonta, así que sin esto las 8
+  // órbitas + su propio CameraFit seguirían con `useFrame` corriendo para
+  // siempre una vez montadas, aunque el usuario haya scrolleado lejos hacia
+  // Sol y Luna o el Footer. rootMargin generoso (600px, igual que Hero):
+  // apaga bastante DESPUÉS de salir de pantalla, nunca justo en el borde.
+  const [isNearViewport, setIsNearViewport] = useState(true)
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return undefined
+    const observer = new IntersectionObserver(([entry]) => setIsNearViewport(entry.isIntersecting), {
+      rootMargin: '600px 0px 600px 0px',
+    })
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
 
   // Click acá cambia el planeta activo global (mismo setActivePlanet que usa
-  // el timeline del carrusel, CLAUDE.md §8) y hace scroll de vuelta a
-  // PlanetInfo -no al carrusel-: PlanetInfo solo lee activePlanetData y
-  // siempre queda correcto, mientras que el carrusel necesita también mover
-  // su índice/timeline propios (currentIndex/goToPlanet), acoplados a su
-  // gesto de drag, no a este click.
+  // el carrusel, CLAUDE.md §8) y hace scroll de vuelta a PlanetInfo -no al
+  // carrusel-. Fase 47: ese mismo setActivePlanet ya alcanza para que el
+  // carrusel también se desplace hasta este planeta si/cuando el usuario
+  // scrollea hasta esa sección -Carousel3D.jsx observa activePlanetId y
+  // mueve su track solo, no hace falta que este click sepa nada del
+  // carrusel-.
   const handleSelectPlanet = (id) => {
     setActivePlanet(id)
     const target = document.getElementById('planet-info')
@@ -225,14 +244,17 @@ export function SolarSystem() {
   }
 
   return (
-    <section className="solar-system" id="solar-system">
+    <section className="solar-system" id="solar-system" ref={sectionRef}>
       <div className="solar-system-heading">
         <h2>Sistema Solar</h2>
         <p>Elegí un planeta para volver a explorarlo.</p>
       </div>
 
       <div className="solar-system-canvas-wrapper">
-        <Canvas camera={{ position: CAMERA_POSITION, fov: CAMERA_FOV_DEG }}>
+        <Canvas
+          camera={{ position: CAMERA_POSITION, fov: CAMERA_FOV_DEG }}
+          frameloop={isNearViewport ? 'always' : 'never'}
+        >
           <ambientLight intensity={0.15} />
           <CameraLookAt />
           <CameraFit />

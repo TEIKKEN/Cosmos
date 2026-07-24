@@ -3,7 +3,7 @@
 // densidad bajas, "planetas lejanos" en vez del fondo vivo del arranque-,
 // coherente con el resto del sitio: sigue al planeta activo (CLAUDE.md §8),
 // solo que aquí siempre despacio, sea cual sea el modo.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -64,6 +64,24 @@ export function Footer() {
   // invasivo ni Urano/Neptuno vuelvan a verse planos en el cierre del sitio.
   const particleTuning = getParticleTuning(planetId)
   const backgroundColor = particleTuning.useGlowColor ? colorGlow : colorPrimary
+
+  // Fase 50: mismo patrón que Hero.jsx (Fase 42) -DeferredMount (Fase 34)
+  // solo gatea el MONTAJE inicial y nunca desmonta, así que sin esto el
+  // <Canvas> del Footer seguiría con su `useFrame` corriendo para siempre
+  // una vez montado, aunque el usuario haya vuelto a scrollear hacia
+  // arriba hasta el Carrusel o el Hero. rootMargin generoso (600px, igual
+  // que Hero): el objetivo es apagar bastante DESPUÉS de salir de pantalla,
+  // nunca justo en el borde.
+  const [isNearViewport, setIsNearViewport] = useState(true)
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return undefined
+    const observer = new IntersectionObserver(([entry]) => setIsNearViewport(entry.isIntersecting), {
+      rootMargin: '600px 0px 600px 0px',
+    })
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
 
   // Un quickTo por letra y por propiedad (Fase 20): seguimiento suave del
   // mouse, nunca instantáneo -mismo criterio que el parallax de CameraRig
@@ -156,7 +174,7 @@ export function Footer() {
     <section className="footer" ref={sectionRef}>
       <div className="footer-inner" ref={innerRef}>
         <div className="footer-canvas-wrapper">
-          <Canvas camera={{ position: [0, 0, 10], fov: 60 }}>
+          <Canvas camera={{ position: [0, 0, 10], fov: 60 }} frameloop={isNearViewport ? 'always' : 'never'}>
             {/* Fase 44 (segunda numeración de esta fecha): showGalaxy=true
                 (agregado en la Fase 36 para Hero Y Footer) se revierte acá
                 -la referencia original de esta sección (Fase 20) es fondo

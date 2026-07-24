@@ -1,19 +1,23 @@
-/* Fase 43: fila de puntos, patrón estándar de carrusel de imágenes -pensado
-   para leerse de un vistazo, mucho más liviano que CarouselDock.css (sin
-   textura, sin nombre)-. El botón real es más grande que el punto visual
-   (24px vs 8px) para un área de toque generosa sin agrandar el punto en sí. */
+/* Fase 51: fila de puntos convencional, sin imagen de fondo -reemplaza el
+   dock de miniaturas con textura de CarouselDock.css (eliminado)-. El botón
+   real (32px) es más grande que el punto visual (8px, expandido a píldora
+   de 26px cuando está activo) para un área de toque generosa sin agrandar
+   el punto en sí en el estado inactivo. */
 .carousel-indicator {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.5rem 1rem;
 }
 
 .carousel-indicator-dot {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   background: transparent;
@@ -26,33 +30,42 @@
   content: '';
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-  transition: transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+  transition: width 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .carousel-indicator-dot:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 50%;
+  border-radius: 999px;
 }
 
-/* Punto activo: más grande + color/glow real del planeta (nunca gris
-   genérico, CLAUDE.md §7) -mismo lenguaje de "activo" que PlanetRail/dock,
-   solo que expresado como un punto en vez de un anillo sobre una miniatura. */
+/* Activo: se estira a píldora + color/glow real del planeta (nunca gris
+   genérico, CLAUDE.md §7) -mismo lenguaje de "activo" que PlanetRail, solo
+   que expresado como una barra en vez de un anillo. */
 .carousel-indicator-dot[data-focused='true']::before {
-  transform: scale(1.85);
+  width: 26px;
   background: var(--planet-accent);
   box-shadow: 0 0 10px 2px var(--planet-glow);
 }
 
 @media (max-width: 560px) {
   .carousel-indicator {
-    gap: 0.15rem;
+    gap: 0.2rem;
   }
 
   .carousel-indicator-dot {
+    width: 26px;
+    height: 26px;
+  }
+
+  .carousel-indicator-dot::before {
+    width: 6px;
+    height: 6px;
+  }
+
+  .carousel-indicator-dot[data-focused='true']::before {
     width: 20px;
-    height: 20px;
   }
 }

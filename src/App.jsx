@@ -76,16 +76,33 @@ function App() {
             scrolleara ni un píxel para pagar ese costo-. Medido con
             Lighthouse mobile (throttled, ver CLAUDE.md Fase 42): sin gating,
             score 43-45/100 y Total Blocking Time ~1.6-2.2s en la carga
-            inicial. rootMargin bien más chico que el default de 600px (que
-            SÍ tiene sentido para SolarSystem, varias pantallas más abajo):
-            el Hero mide 100vh, así que con 600px el sentinel ya estaría
-            "cerca" desde scroll=0 y el gating no habría diferido nada. */}
-        <DeferredMount rootMargin="150px 0px">
+            inicial.
+
+            Fase 50: el `rootMargin="150px 0px"` de la Fase 42 en realidad
+            NUNCA diferia nada -bug medido con Playwright, no visible leyendo
+            el código-: Hero mide exactamente 100vh, así que a scroll=0 su
+            borde inferior ya coincide con el borde inferior del viewport
+            (confirmado con getBoundingClientRect: heroBottom === innerHeight
+            en 1440×900). CUALQUIER rootMargin positivo -150px incluido, el
+            razonamiento de la Fase 42 solo lo comparó contra el default de
+            600px, nunca contra la distancia real (CERO)- ya solapa con el
+            root expandido desde el primer frame, así que Carousel3D/
+            PlanetInfo montaban de INMEDIATO en cualquier carga, compitiendo
+            por el hilo principal con el propio Hero (que a esa altura de
+            scroll sigue con su `frameloop` en 'always', ver Hero.jsx) -exactamente
+            la contención que esta fase midió como el punto más flojo de un
+            scroll de principio a fin (144fps de techo -> 128.7fps ahí, el
+            único tramo de todo el scroll con una caída real). Un rootMargin
+            NEGATIVO fuerza scroll real antes de intersectar (el target debe
+            entrar 150px DENTRO del viewport, no solo tocar su borde) -sigue
+            montando bastante antes de que la sección sea visible del todo,
+            solo que ya no en el mismo instante en que carga la página. */}
+        <DeferredMount rootMargin="-150px 0px">
           <Suspense fallback={<SectionFallback />}>
             <Carousel3D />
           </Suspense>
         </DeferredMount>
-        <DeferredMount rootMargin="150px 0px">
+        <DeferredMount rootMargin="-150px 0px">
           <Suspense fallback={<SectionFallback />}>
             <PlanetInfo />
           </Suspense>
