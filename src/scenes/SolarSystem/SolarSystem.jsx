@@ -31,6 +31,7 @@ import * as THREE from 'three'
 import gsap from 'gsap'
 import { PLANETS } from '../../data/planets'
 import { useThemeStore } from '../../theme/useThemeStore'
+import { useDeviceStore } from '../../theme/useDeviceStore'
 import { LENIS_DURATION, lenisEasing } from '../../hooks/useSmoothScroll'
 import { ORBIT_LAYOUT, SUN_RADIUS } from './solarSystemLayout'
 import './SolarSystem.css'
@@ -205,6 +206,7 @@ function OrbitingPlanet({ planet, orbitRadius, planetRadius, speed, onSelect }) 
 
 export function SolarSystem() {
   const setActivePlanet = useThemeStore((state) => state.setActivePlanet)
+  const isLowEndDevice = useDeviceStore((state) => state.isLowEndDevice)
   const sectionRef = useRef(null)
 
   // Fase 50: mismo patrón que Hero.jsx (Fase 42) -DeferredMount (Fase 34)
@@ -213,16 +215,25 @@ export function SolarSystem() {
   // siempre una vez montadas, aunque el usuario haya scrolleado lejos hacia
   // Sol y Luna o el Footer. rootMargin generoso (600px, igual que Hero):
   // apaga bastante DESPUÉS de salir de pantalla, nunca justo en el borde.
+  //
+  // Fase 50 (Android viejo): medido con Playwright que este margen de 600px
+  // -en secciones de 100vh- deja a este <Canvas> y al de SunMoon.jsx
+  // simultáneamente activos durante un tramo de scroll de más de un
+  // viewport completo, justo cuando el usuario ve y togglea Sol/Luna (ver el
+  // comentario con los números medidos en SunMoon.jsx). En gama baja se
+  // acorta a 150px para no solapar con la sección vecina; en desktop/gama
+  // alta el margen generoso queda igual.
   const [isNearViewport, setIsNearViewport] = useState(true)
   useEffect(() => {
     const section = sectionRef.current
     if (!section) return undefined
+    const margin = isLowEndDevice ? '150px 0px 150px 0px' : '600px 0px 600px 0px'
     const observer = new IntersectionObserver(([entry]) => setIsNearViewport(entry.isIntersecting), {
-      rootMargin: '600px 0px 600px 0px',
+      rootMargin: margin,
     })
     observer.observe(section)
     return () => observer.disconnect()
-  }, [])
+  }, [isLowEndDevice])
 
   // Click acá cambia el planeta activo global (mismo setActivePlanet que usa
   // el carrusel, CLAUDE.md §8) y hace scroll de vuelta a PlanetInfo -no al

@@ -28,30 +28,56 @@
   overflow: hidden;
 }
 
+/* Fase 54: radio y opacidad subidos notoriamente (min(48vw,620px)->
+   min(64vw,860px); opacidad ya sube en Comparator.jsx) para que el fondo se
+   distinga de un negro genérico, más una deriva sutil e infinita
+   (comparator-glow-drift) -nunca estático, mismo criterio que el resto del
+   proyecto (CLAUDE.md §2)-. Cada blob tiene su propia duración/delay para
+   que las 3 no se muevan en fase. El blob 3 centraba con
+   `transform: translateX(-50%)`; se pasa a `margin-left` para dejar
+   `transform` libre para la animación de deriva sin pisar el centrado. */
 .comparator-glow-blob {
   position: absolute;
-  width: min(48vw, 620px);
-  height: min(48vw, 620px);
+  width: min(64vw, 860px);
+  height: min(64vw, 860px);
   border-radius: 50%;
-  filter: blur(100px);
+  filter: blur(110px);
   mix-blend-mode: screen;
   transition: background 0.6s ease, opacity 0.6s ease;
+  animation: comparator-glow-drift 18s ease-in-out infinite alternate;
 }
 
 .comparator-glow-blob:nth-child(1) {
-  top: -14%;
-  left: 2%;
+  top: -22%;
+  left: -6%;
+  animation-duration: 19s;
 }
 
 .comparator-glow-blob:nth-child(2) {
-  top: -10%;
-  right: 2%;
+  top: -18%;
+  right: -6%;
+  animation-duration: 23s;
+  animation-delay: -7s;
 }
 
 .comparator-glow-blob:nth-child(3) {
-  bottom: -20%;
+  bottom: -30%;
   left: 50%;
-  transform: translateX(-50%);
+  margin-left: max(-32vw, -430px);
+  animation-duration: 21s;
+  animation-delay: -3s;
+}
+
+@keyframes comparator-glow-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(4%, -5%) scale(1.1);
+  }
+  100% {
+    transform: translate(-5%, 4%) scale(0.95);
+  }
 }
 
 .comparator-inner {
@@ -254,25 +280,38 @@
   gap: 1.9rem;
 }
 
+/* Fase 54: cada métrica pasa a ser una tarjeta propia -antes las 4 filas
+   corrían seguidas sin ninguna separación visual, se leían como una lista
+   continua de texto en vez de módulos individuales-. El borde/glow toma
+   `--metric-accent` (mezcla de los colorPrimary de los planetas de ESA fila,
+   resuelta en JS -ver mixColors en Comparator.jsx-, con fallback a
+   --color-border para cuando el custom property todavía no llegó a aplicar
+   en el primer paint). */
 .comparator-metric {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+  padding: 1.15rem 1.35rem 1.4rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--metric-accent, var(--color-border)) 45%, transparent);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: 0 0 30px -6px color-mix(in srgb, var(--metric-accent, transparent) 35%, transparent);
+  transition: border-color 0.5s ease, box-shadow 0.5s ease;
 }
 
 .comparator-metric-header {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.3rem;
 }
 
 .comparator-metric-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0.04em;
-  color: var(--color-text-secondary);
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.03em;
+  color: #fff;
 }
 
 /* Fase 33: frase comparativa dinámica (comparatorMetrics.js#getSentence),
@@ -305,15 +344,35 @@
 
 /* Fase 33: mismo criterio que el chip del selector -reconocer el planeta
    por su textura real, no solo por el color de la barra-, a menor escala
-   para no competir con la barra en sí. */
+   para no competir con la barra en sí.
+   Fase 54: rotación continua -mismo mecanismo que Carousel3D.css
+   (background-position-x en @keyframes sobre un tile repetido, las
+   texturas ya son mapas equirectangulares que envuelven 360° en
+   horizontal, CLAUDE.md Fase 29): reemplaza `background-size: cover` +
+   `background-position: center` (que no puede animar un giro, solo
+   recortaba la textura fija) por un tile de ancho fijo (2x el diámetro
+   mostrado, mismo ratio que el Carousel) que se desplaza sin costura. Sin
+   gating de pausa fuera de viewport -a diferencia de las 24 tarjetas del
+   Carrusel, acá hay como máximo 3 de estos a la vez, costo despreciable-. */
 .comparator-bar-planet-globe {
   width: 22px;
   height: 22px;
   border-radius: 50%;
   flex-shrink: 0;
-  background-size: cover;
-  background-position: center;
+  background-repeat: repeat-x;
+  background-size: 44px 100%;
+  background-position: 0 0;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  animation: comparator-bar-globe-spin 10s linear infinite;
+}
+
+@keyframes comparator-bar-globe-spin {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: -44px;
+  }
 }
 
 .comparator-bar-planet-name {
@@ -359,13 +418,37 @@
     row-gap: 0.3rem;
   }
 
+  /* Corrección: el valor de Temperatura ("167 °C promedio (-180 °C a
+     430 °C)") es mucho más largo que el resto de las métricas -con
+     `white-space: nowrap` (heredado, pensado para valores cortos de una
+     sola línea) ese texto fuerza un ancho intrínseco mayor al de la
+     columna, y como los ítems de grid no encogen por debajo de su
+     contenido por defecto (`min-width: auto`), el texto se salía
+     literalmente de la fila y de la tarjeta en vez de recortarse o
+     ajustarse-. `min-width: 0` deja que el ítem encoja hasta el ancho
+     real de la columna y `white-space: normal` permite que el texto
+     envuelva a una segunda línea cuando no entra, en vez de desbordar. */
   .comparator-bar-value {
     grid-column: 2 / 3;
+    min-width: 0;
+    white-space: normal;
   }
 
   .comparator-glow-blob {
-    width: 70vw;
-    height: 70vw;
+    width: 82vw;
+    height: 82vw;
+  }
+
+  .comparator-glow-blob:nth-child(3) {
+    margin-left: -41vw;
+  }
+
+  .comparator-metric {
+    padding: 1rem 1.1rem 1.2rem;
+  }
+
+  .comparator-metric-title {
+    font-size: 1.1rem;
   }
 
   .comparator-metric-sentence {

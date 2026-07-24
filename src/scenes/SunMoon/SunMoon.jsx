@@ -14,17 +14,21 @@ import { useTexture } from '@react-three/drei'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useAudioStore } from '../../theme/useAudioStore'
+import { useDeviceStore } from '../../theme/useDeviceStore'
 import { SUN_MOON } from '../../data/celestialExtras'
 import { TRANSITION_DURATION, TRANSITION_EASE } from '../../theme/ThemeProvider'
 import {
   SPHERE_RADIUS,
+  SPHERE_SEGMENTS,
+  SPHERE_SEGMENTS_LOW,
   CAMERA_POSITION,
   OUT_X,
   EXIT_SCALE,
   EXIT_ROTATION_Y,
   TL_DURATION,
+  TL_DURATION_LOW,
   TL_EASE,
-  MORPH_DURATION,
+  MORPH_RATIO,
   IDLE_ROTATION_SPEED,
   SUN_SCALE_MOBILE,
   SUN_SCALE_DESKTOP,
@@ -153,13 +157,27 @@ const STAT_EXTRACTORS = [
   (body) => body.rotationPeriod,
 ]
 
-function Sphere({ meshRef, body, isSun }) {
-  const texture = useTexture(body.texture)
+// Fase 50 (Android viejo): en gama baja, textura 512px en vez de 2K
+// (menos que decodificar/subir a la GPU) y `meshBasicMaterial` en vez de
+// `meshStandardMaterial` -sin PBR, la GPU no recalcula lighting por
+// fragmento en cada cuadro para estas 2 esferas, el costo dominante medido
+// del render en reposo bajo throttling-. El Sol pierde su `emissiveMap`/
+// `emissiveIntensity` en este camino (meshBasicMaterial no tiene emissive),
+// así que el look "sobreexpuesto" de la Fase 32 se apoya solo en el halo CSS
+// `.sun-moon-flare` -ya existía como capa independiente, sigue funcionando
+// igual sin el emissive 3D-. Menos segmentos de esfera (SPHERE_SEGMENTS_LOW)
+// recorta a la vez vértices y fragmentos a sombrear, imperceptible a este
+// tamaño en pantalla.
+function Sphere({ meshRef, body, isSun, isLowEnd }) {
+  const texture = useTexture(isLowEnd ? body.textureLow : body.texture)
+  const segments = isLowEnd ? SPHERE_SEGMENTS_LOW : SPHERE_SEGMENTS
 
   return (
     <mesh ref={meshRef}>
-      <sphereGeometry args={[SPHERE_RADIUS, 64, 64]} />
-      {isSun ? (
+      <sphereGeometry args={[SPHERE_RADIUS, segments, segments]} />
+      {isLowEnd ? (
+        <meshBasicMaterial map={texture} toneMapped={false} transparent />
+      ) : isSun ? (
         <meshStandardMaterial
           map={texture}
           emissiveMap={texture}
@@ -245,6 +263,15 @@ export function SunMoon() {
   const [activeBody, setActiveBody] = useState('sun')
   const activeData = activeBody === 'sun' ? SUN : MOON
 
+  // Fase 50 (Android viejo): única lectura de la señal de gama baja para
+  // toda la sección -alimenta material/textura/segmentos de esfera (Sphere,
+  // más abajo), duración de la transición, y si el crossfade de color local
+  // se anima o se aplica de una sola vez (ver el useEffect de paleta más
+  // abajo). isLowEndDevice se calcula una única vez a nivel de módulo
+  // (useDeviceStore.js), nunca cambia durante la sesión.
+  const isLowEndDevice = useDeviceStore((state) => state.isLowEndDevice)
+  const transitionDuration = isLowEndDevice ? TL_DURATION_LOW : TL_DURATION
+
   // Fase 49: loop de audio Sol/Luna, gateado a si la sección está
   // efectivamente en viewport -a diferencia del ambiente espacial (global,
   // suena en todo el sitio mientras isMuted sea false), este es un efecto
@@ -266,16 +293,32 @@ export function SunMoon() {
   // generoso (600px, igual que Hero) para apagar recién bastante DESPUÉS de
   // salir de pantalla, nunca justo en el borde-: cada señal sirve a un
   // criterio distinto, no tiene sentido compartir una sola.
+  //
+  // Fase 50: el hallazgo real de esta fase, medido con Playwright bajo
+  // throttling de CPU -no asumido-: con secciones de 100vh de alto y este
+  // mismo margen de 600px replicado en SolarSystem.jsx, el rango de scroll
+  // en el que AMBOS <Canvas> (Sistema Solar y esta sección) quedan
+  // `isNearViewport=true` a la vez mide más de un viewport completo -y cubre
+  // justo el tramo en el que el usuario ve y togglea Sol/Luna-. Con 2
+  // WebGL contexts renderizando en simultáneo bajo throttling 6x, el toggle
+  // Sol->Luna midió 50.6ms de frame promedio (243ms de pico); en el mismo
+  // punto de scroll pero con SolarSystem ya fuera de su ventana de 600px, el
+  // mismo toggle midió 32-34ms promedio (150ms de pico) -una mejora real de
+  // ~35% solo por no competir con la otra escena-. En gama baja se acorta a
+  // 150px (todavía deja margen de precarga real, pero ya no se solapa con la
+  // sección vecina completa) -en desktop/gama alta el margen generoso de
+  // 600px queda intacto, es lo que ya se había afinado en la Fase 42/50.
   const [isNearViewport, setIsNearViewport] = useState(true)
   useEffect(() => {
     const section = sectionRef.current
     if (!section) return undefined
+    const margin = isLowEndDevice ? '150px 0px 150px 0px' : '600px 0px 600px 0px'
     const observer = new IntersectionObserver(([entry]) => setIsNearViewport(entry.isIntersecting), {
-      rootMargin: '600px 0px 600px 0px',
+      rootMargin: margin,
     })
     observer.observe(section)
     return () => observer.disconnect()
-  }, [])
+  }, [isLowEndDevice])
 
   // Posiciones iniciales de las capas de texto: fijadas una sola vez, mismo
   // criterio que el mount effect del caption del carrusel (Fase 10).
@@ -329,14 +372,15 @@ export function SunMoon() {
   // `isMuted`. Deliberadamente NO se llama a `crossfadeToBody` a mano desde
   // `toggleBody` -eso duplicaría la llamada con esta reacción a `activeBody`
   // y competiría por el mismo fade-. Misma duración que la timeline visual
-  // (`TL_DURATION`) para que color y audio transicionen parejo.
+  // (`transitionDuration`, Fase 50: más corta en gama baja) para que color y
+  // audio transicionen parejo en cualquier dispositivo.
   useEffect(() => {
     if (isInView && !isAudioMuted) {
-      crossfadeToBody(activeBody, TL_DURATION * 1000)
+      crossfadeToBody(activeBody, transitionDuration * 1000)
     } else {
       stopBodyLoop()
     }
-  }, [isInView, isAudioMuted, activeBody, crossfadeToBody, stopBodyLoop])
+  }, [isInView, isAudioMuted, activeBody, crossfadeToBody, stopBodyLoop, transitionDuration])
 
   // Fase 24: color-bleed ligado al scroll. SunMoon es la ÚNICA sección con un
   // choque de color real -- --sunmoon-bg/glow son hardcodeados (sunMoonLayout.js),
@@ -375,6 +419,21 @@ export function SunMoon() {
     if (!el) return undefined
     const theme = SUNMOON_THEMES[activeBody]
 
+    // Fase 50 (Android viejo): en gama baja este tween se salta por
+    // completo -no una duración más corta, directamente instantáneo-. Medido
+    // con Playwright: el onUpdate de acá corre `el.style.setProperty` en
+    // CADA cuadro del toggle, forzando un recálculo de estilo sobre toda la
+    // sección en simultáneo con las ~20 propiedades 3D/DOM que ya mueve la
+    // timeline visual (toggleBody, más abajo) -uno de los aportes medidos al
+    // costo por cuadro de la transición-. El color sigue cambiando en el
+    // toggle, solo que de golpe en vez de interpolado; con todo lo demás ya
+    // reducido (materiales, texturas, geometría, duración), esto es lo único
+    // de este efecto que se podía quitar sin perder la transición en sí.
+    if (isLowEndDevice) {
+      SUNMOON_CSS_VARS.forEach(([cssVar, key]) => el.style.setProperty(cssVar, theme[key]))
+      return undefined
+    }
+
     const proxy = {}
     SUNMOON_CSS_VARS.forEach(([cssVar, key]) => {
       proxy[key] = getComputedStyle(el).getPropertyValue(cssVar).trim() || theme[key]
@@ -393,7 +452,7 @@ export function SunMoon() {
     })
 
     return () => tween.kill()
-  }, [activeBody])
+  }, [activeBody, isLowEndDevice])
 
   // Fase 47: corrige en vivo el scale del Sol si el usuario redimensiona la
   // ventana CRUZANDO el breakpoint mientras el Sol ya está mostrándose en
@@ -436,8 +495,14 @@ export function SunMoon() {
     const incomingFullScale = fullScale[next]
     const outgoingExitScale = outgoingFullScale * EXIT_SCALE
 
+    // Fase 50: `transitionDuration` (TL_DURATION_LOW en gama baja) reemplaza
+    // la constante fija -menos cuadros que sostener durante el toggle, ver
+    // sunMoonLayout.js-. `morphDuration` mantiene la misma proporción
+    // (MORPH_RATIO) que antes tenía MORPH_DURATION respecto a TL_DURATION.
+    const morphDuration = transitionDuration * MORPH_RATIO
+
     const tl = gsap.timeline({
-      defaults: { duration: TL_DURATION, ease: TL_EASE },
+      defaults: { duration: transitionDuration, ease: TL_EASE },
       onComplete: () => {
         Object.values(fieldRefs.current).forEach((state) => {
           state.front = state.front === 'A' ? 'B' : 'A'
@@ -473,15 +538,15 @@ export function SunMoon() {
       if (backLayer) backLayer.textContent = FIELD_EXTRACTORS[field](nextData)
       gsap.set(frontLayer, { yPercent: 0, autoAlpha: 1 })
       gsap.set(backLayer, { yPercent: 100, autoAlpha: 1 })
-      tl.to(frontLayer, { yPercent: -100, autoAlpha: 0, duration: MORPH_DURATION }, i === 0 ? 0 : '<')
-      tl.to(backLayer, { yPercent: 0, autoAlpha: 1, duration: MORPH_DURATION }, '<')
+      tl.to(frontLayer, { yPercent: -100, autoAlpha: 0, duration: morphDuration }, i === 0 ? 0 : '<')
+      tl.to(backLayer, { yPercent: 0, autoAlpha: 1, duration: morphDuration }, '<')
     })
 
     // Chips secundarios (temperatura/diámetro/rotación): cross-fade simple,
     // texto cambiado a mitad de camino mientras están invisibles -mismo
     // criterio que el boxShadow "discreto a mitad de camino" del carrusel-.
     // También anclado a t=0 explícito, por la misma razón que el morph.
-    const statFadeOut = MORPH_DURATION * 0.4
+    const statFadeOut = morphDuration * 0.4
     tl.to(statRefs.current, { opacity: 0, duration: statFadeOut }, 0)
     tl.call(
       () => {
@@ -497,10 +562,10 @@ export function SunMoon() {
     // Deja al saliente pre-posicionado a +X (ya invisible) para su próxima
     // entrada: con solo 2 cuerpos alternando, siempre entra desde la
     // derecha y sale por la izquierda, nunca hace falta lógica de lado
-    // "según dirección". Posición absoluta explícita (TL_DURATION, el final
-    // del bloque de esferas) para no quedar enganchado a mitad del "<" de
-    // ningún otro bloque.
-    tl.set(outgoingRef.current.position, { x: OUT_X }, TL_DURATION)
+    // "según dirección". Posición absoluta explícita (transitionDuration, el
+    // final del bloque de esferas) para no quedar enganchado a mitad del "<"
+    // de ningún otro bloque.
+    tl.set(outgoingRef.current.position, { x: OUT_X }, transitionDuration)
   }
 
   return (
@@ -521,8 +586,8 @@ export function SunMoon() {
         >
           <ambientLight intensity={0.25} />
           <pointLight position={[3, 2, 4]} intensity={45} color="#DCE6FF" />
-          <Sphere meshRef={sunMeshRef} body={SUN} isSun />
-          <Sphere meshRef={moonMeshRef} body={MOON} isSun={false} />
+          <Sphere meshRef={sunMeshRef} body={SUN} isSun isLowEnd={isLowEndDevice} />
+          <Sphere meshRef={moonMeshRef} body={MOON} isSun={false} isLowEnd={isLowEndDevice} />
           <IdleSpin meshRef={sunMeshRef} isTransitioningRef={isTransitioningRef} />
           <IdleSpin meshRef={moonMeshRef} isTransitioningRef={isTransitioningRef} />
           <SceneInit sunMeshRef={sunMeshRef} moonMeshRef={moonMeshRef} />

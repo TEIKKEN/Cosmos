@@ -38,6 +38,30 @@ const BAR_DURATION = 0.9
 // paréntesis/aclaraciones-, que se muestra estático desde el principio. No
 // depende de un formato por métrica: reutiliza el mismo texto que
 // getDisplay() ya arma, solo lo parte para poder animar la parte numérica.
+// Fase 54: color de borde/fondo de cada tarjeta de métrica -mezcla real de
+// los colorPrimary de los planetas de ESA fila, no un color fijo del tema
+// global (mismo criterio que el resto de la sección: reacciona a qué se
+// está comparando). `color-mix()` de CSS solo mezcla 2 colores de forma
+// directa; con 3 planetas seleccionados encadenarlo a mano da pesos
+// desiguales, así que se promedia en JS (funciona igual para 2 o 3 sin
+// casos especiales) y se entrega ya resuelto como un solo hex vía
+// `--metric-accent`.
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '')
+  const value = parseInt(clean, 16)
+  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 }
+}
+
+function mixColors(hexColors) {
+  const totals = hexColors.map(hexToRgb).reduce(
+    (acc, c) => ({ r: acc.r + c.r, g: acc.g + c.g, b: acc.b + c.b }),
+    { r: 0, g: 0, b: 0 },
+  )
+  const n = hexColors.length
+  const toHex = (v) => Math.round(v / n).toString(16).padStart(2, '0')
+  return `#${toHex(totals.r)}${toHex(totals.g)}${toHex(totals.b)}`
+}
+
 function splitLeadingNumber(text) {
   const str = String(text)
   const match = str.match(/-?\d+(\.\d+)?/)
@@ -126,6 +150,7 @@ function MetricRow({ metric, planets, revealed, metricIndex }) {
   const maxValue = Math.max(...PLANETS.map(metric.getValue))
   const sentence = metric.getSentence ? metric.getSentence(planets) : null
   const sentenceRef = useRef(null)
+  const accentColor = mixColors(planets.map((p) => p.colorPrimary))
 
   // Se re-dispara cada vez que cambia el TEXTO de la frase (no solo en la
   // revelación inicial): un cambio de selección recalcula getSentence() con
@@ -142,7 +167,7 @@ function MetricRow({ metric, planets, revealed, metricIndex }) {
   }, [revealed, sentence, metricIndex])
 
   return (
-    <div className="comparator-metric">
+    <div className="comparator-metric" style={{ '--metric-accent': accentColor }}>
       <div className="comparator-metric-header">
         <h3 className="comparator-metric-title">{metric.label}</h3>
         {sentence && (
@@ -289,7 +314,10 @@ export function Comparator() {
     <section className="comparator" id="comparator" ref={sectionRef}>
       {/* Fase 33: 3 slots SIEMPRE presentes en el DOM (nunca se desmontan al
           pasar de 3 a 2 planetas) para que `transition` en CSS anime el
-          color/opacity en vez de que el blob aparezca/desaparezca de golpe. */}
+          color/opacity en vez de que el blob aparezca/desaparezca de golpe.
+          Fase 54: opacidad subida de 0.32 a 0.62 -en la Fase 33 original el
+          glow se leía casi como un fondo negro genérico; el radio/drift que
+          le dan presencia real de "vive" vienen de Comparator.css. */}
       <div className="comparator-glow-field" aria-hidden="true">
         {[0, 1, 2].map((i) => {
           const planet = selectedPlanets[i]
@@ -297,7 +325,7 @@ export function Comparator() {
             <span
               key={i}
               className="comparator-glow-blob"
-              style={{ background: planet ? planet.colorGlow : 'transparent', opacity: planet ? 0.32 : 0 }}
+              style={{ background: planet ? planet.colorGlow : 'transparent', opacity: planet ? 0.62 : 0 }}
             />
           )
         })}

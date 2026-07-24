@@ -482,6 +482,15 @@ function RingField({ color, fade, speed, count = RING_COUNT }) {
 // de todos modos se está desvaneciendo a invisible es la mitigación de
 // menor riesgo visual: para cuando termina su fade y se desmonta, la capa
 // entrante ya está a calidad completa, así que en reposo NADA cambia.
+// Fase 50 (Android viejo): `lowEndQuality` recorta la densidad de partículas
+// de forma PERMANENTE (no solo mientras una capa se desvanece, a diferencia
+// de `reducedQuality` arriba -ambos multiplicadores se combinan si un
+// crossfade cae en gama baja: 0.35 * 0.45, la capa saliente queda todavía
+// más liviana-). 0.45 en vez del 0.35 de `reducedQuality`: acá es la densidad
+// de TODO momento, no solo de una capa que ya se está desvaneciendo a
+// invisible, así que no puede recortar tan agresivo sin notarse en reposo.
+const LOW_END_COUNT_SCALE = 0.45
+
 function AtmosphereLayer({
   mode,
   color,
@@ -491,9 +500,10 @@ function AtmosphereLayer({
   nebulaOpacity,
   intensity = 1,
   reducedQuality = false,
+  lowEndQuality = false,
 }) {
   const speed = (MODE_SPEED[mode] ?? MODE_SPEED.coldStars) * speedMultiplier
-  const countScale = reducedQuality ? 0.35 : 1
+  const countScale = (reducedQuality ? 0.35 : 1) * (lowEndQuality ? LOW_END_COUNT_SCALE : 1)
 
   switch (mode) {
     case 'haze':
@@ -815,17 +825,26 @@ export function SpaceBackground({
   // de SpaceBackground que no lo pase explícitamente queda exactamente
   // igual que antes de esta fase, sin la esfera de galaxia/nebulosas/dust.
   showGalaxy = false,
+  // Fase 50 (Android viejo): default false -desktop/gama alta no cambia en
+  // absoluto-. En true (Hero.jsx/Footer.jsx pasan isLowEndDevice acá): la
+  // esfera de galaxia + 3 nebulosas (GalaxyLayer, la escena más pesada de
+  // todo el proyecto según la propia Fase 36/CLAUDE.md §12) se desactiva por
+  // completo sin importar `showGalaxy`, y las densidades de partículas base/
+  // por modo se recortan a LOW_END_COUNT_SCALE de forma permanente (no solo
+  // mientras crossfadea, como ya hacía `reducedQuality`).
+  lowEndQuality = false,
 }) {
   const layers = useCrossfadeLayers(particleMode, dominantColor, intensity, extraGlowStars, glowColor)
+  const baseStarCount = Math.round(BASE_STAR_COUNT * (lowEndQuality ? LOW_END_COUNT_SCALE : 1))
 
   return (
     <group>
-      {showGalaxy && (
+      {showGalaxy && !lowEndQuality && (
         <Suspense fallback={null}>
           <GalaxyLayer speed={speed} />
         </Suspense>
       )}
-      <StarField count={BASE_STAR_COUNT} speed={BASE_STAR_SPEED * speed} color={BASE_STAR_COLOR} />
+      <StarField count={baseStarCount} speed={BASE_STAR_SPEED * speed} color={BASE_STAR_COLOR} />
       {layers.map((layer, i) => {
         // Fase 50: cuando conviven 2 capas (crossfade en curso), la de
         // índice 0 es siempre la SALIENTE (`useCrossfadeLayers` devuelve
@@ -844,10 +863,11 @@ export function SpaceBackground({
               nebulaOpacity={nebulaOpacity}
               intensity={layer.intensity}
               reducedQuality={isOutgoing}
+              lowEndQuality={lowEndQuality}
             />
             {layer.extraGlowStars && !isOutgoing && (
               <StarField
-                count={EXTRA_GLOW_STAR_COUNT}
+                count={Math.round(EXTRA_GLOW_STAR_COUNT * (lowEndQuality ? LOW_END_COUNT_SCALE : 1))}
                 speed={BASE_STAR_SPEED * speed * EXTRA_GLOW_STAR_SPEED_BOOST}
                 color={layer.glowColor ?? layer.color}
                 fade={layer.fade}

@@ -14,6 +14,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { GitBranch, Mail } from 'lucide-react'
 import { SpaceBackground } from '../../three/SpaceBackground'
 import { useThemeStore } from '../../theme/useThemeStore'
+import { useDeviceStore } from '../../theme/useDeviceStore'
 import { getParticleMode, getParticleTuning } from '../../theme/particleModes'
 import './Footer.css'
 
@@ -57,6 +58,7 @@ export function Footer() {
   const colorPrimary = useThemeStore((state) => state.activePlanetData.colorPrimary)
   const colorGlow = useThemeStore((state) => state.activePlanetData.colorGlow)
   const planetId = useThemeStore((state) => state.activePlanetData.id)
+  const isLowEndDevice = useDeviceStore((state) => state.isLowEndDevice)
   const particleMode = getParticleMode(planetId)
   // Fase 31: mismo ajuste fino por planeta que Hero.jsx -el desbalance vive
   // en la configuración compartida (particleModes.js), no en esta sección
@@ -190,6 +192,7 @@ export function Footer() {
               intensity={particleTuning.intensity}
               extraGlowStars={particleTuning.extraGlowStars}
               glowColor={colorGlow}
+              lowEndQuality={isLowEndDevice}
             />
           </Canvas>
         </div>

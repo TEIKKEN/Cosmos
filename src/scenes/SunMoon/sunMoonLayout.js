@@ -38,9 +38,30 @@ export const SUN_MOON_DESKTOP_BREAKPOINT = 860
 
 export const TL_DURATION = 1.2
 export const TL_EASE = 'power3.inOut'
-export const MORPH_DURATION = TL_DURATION * 0.72
+export const MORPH_RATIO = 0.72
+export const MORPH_DURATION = TL_DURATION * MORPH_RATIO
+
+// Fase 50 (Android viejo, gama baja): medido con Playwright bajo throttling
+// de CPU 6x -no es la escena en reposo la que se traba (idle: ~7-10ms/frame
+// incluso throttled), es específicamente esta transición- que el costo real
+// vive en la CANTIDAD de propiedades que GSAP mueve en paralelo cuadro a
+// cuadro durante TL_DURATION completo (posición/escala/rotación/opacidad de
+// 2 mallas 3D + 8 tweens DOM de morph de texto + el tween de color de
+// SUNMOON_CSS_VARS, cada uno forzando su propio recálculo). Acortar la
+// duración no reduce el costo POR CUADRO, pero sí el número de cuadros caros
+// que hay que sostener -de ~72 a ~35 cuadros a 60fps-, que es exactamente lo
+// que se percibe como "se congela más tiempo". Combinado con el material/
+// geometría/textura reducidos de abajo (SunMoon.jsx), no solo con esto.
+export const TL_DURATION_LOW = 0.6
 
 export const IDLE_ROTATION_SPEED = 0.06
+
+// Fase 50: 64x64 es más que suficiente para una esfera texturizada de este
+// tamaño en pantalla, pero cuesta ~4x los triángulos/fragmentos de una malla
+// de 32x32 -imperceptible en el resultado final a esta escala, real en el
+// costo de sombreado por cuadro en una GPU floja-.
+export const SPHERE_SEGMENTS = 64
+export const SPHERE_SEGMENTS_LOW = 28
 
 // Paleta local de la sección (no toca document.documentElement -CLAUDE.md
 // §8-, solo las CSS vars propias de .sun-moon). Cálida para el Sol, fría

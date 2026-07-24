@@ -7,6 +7,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SpaceBackground } from '../../three/SpaceBackground'
 import { PLANETS } from '../../data/planets'
 import { useThemeStore } from '../../theme/useThemeStore'
+import { useDeviceStore } from '../../theme/useDeviceStore'
 import { getParticleMode, getParticleTuning } from '../../theme/particleModes'
 import { useMousePosition } from '../../hooks/useMousePosition'
 import './Hero.css'
@@ -312,6 +313,7 @@ function CameraRig({ mouseRef, scrollRef }) {
 
 export function Hero({ isLoading }) {
   const activePlanet = useThemeStore((state) => state.activePlanetData)
+  const isLowEndDevice = useDeviceStore((state) => state.isLowEndDevice)
   const colorPrimary = activePlanet.colorPrimary
   const particleMode = getParticleMode(activePlanet.id)
   // Fase 31: ajuste fino de partículas por planeta (Marte más calmo, Urano/
@@ -400,6 +402,7 @@ export function Hero({ isLoading }) {
           extraGlowStars={particleTuning.extraGlowStars}
           glowColor={activePlanet.colorGlow}
           showGalaxy
+          lowEndQuality={isLowEndDevice}
         />
         {/* Luz clave = "sol": deja el hemisferio opuesto en sombra (franja
             día/noche). El ambient bajo evita que ese lado quede en negro puro
